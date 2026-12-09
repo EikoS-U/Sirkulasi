@@ -1,0 +1,3334 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistem Transportasi Internal — Simulasi Interaktif 3D &amp; 2D</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #f6efe6;
+      --surface: #fffdf9;
+      --surface-warm: #fdf6ec;
+      --border: #e2d4c0;
+      --primary: #1d4ed8;
+      --terracotta: #c2410c;
+      --emerald: #047857;
+      --amber: #b45309;
+      --text: #1e293b;
+      --muted: #57534e;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text);
+      overflow-x: hidden;
+    }
+
+    @media (min-width: 1024px) {
+      body {
+        height: 100vh;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+    }
+
+    /* Scrollbar halus dan rapi */
+    .thin-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .thin-scroll::-webkit-scrollbar-track {
+      background: rgba(226, 212, 192, 0.35);
+      border-radius: 999px;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: #c7b49b;
+      border-radius: 999px;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb:hover {
+      background: #a89276;
+    }
+
+    canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* ==================== ZONA 1: BLOK ATAS (TOP BAR) ==================== */
+    .top-bar {
+      background: linear-gradient(110deg, #172554 0%, #1e3a8a 42%, #0f766e 100%);
+      color: #ffffff;
+      padding: 6px 10px;
+      box-shadow: 0 2px 10px rgba(23, 37, 84, 0.22);
+      flex-shrink: 0;
+      z-index: 20;
+    }
+
+    .nav-btn {
+      background: rgba(255, 255, 255, 0.12);
+      color: #f1f5f9;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .nav-btn:hover {
+      background: rgba(255, 255, 255, 0.24);
+      color: #ffffff;
+    }
+
+    .nav-btn.active {
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      color: #78350f;
+      border-color: #f59e0b;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
+      font-weight: 700;
+    }
+
+    .nav-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22);
+      font-size: 10px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .nav-btn.active .nav-num {
+      background: #d97706;
+      color: #ffffff;
+    }
+
+    /* ==================== WORKSPACE 3 KOLOM RAPAT (GAP 6PX) ==================== */
+    .workspace-grid {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+      padding: 6px;
+    }
+
+    @media (min-width: 1024px) {
+      .workspace-grid {
+        grid-template-columns: 295px minmax(0, 1fr) 325px;
+      }
+    }
+
+    /* ZONA 2: BLOK KIRI (KONTROL & TELEMETRI) */
+    .panel-left {
+      background: linear-gradient(180deg, #fffdf9 0%, #fcf4e8 100%);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+      min-height: 0;
+      box-shadow: 0 1px 4px rgba(120, 53, 15, 0.06);
+    }
+
+    .dim-toggle-left {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #f3e8d8;
+      padding: 3px;
+      border-radius: 7px;
+      border: 1px solid #d6c5b0;
+      gap: 3px;
+    }
+
+    .dim-btn {
+      border: none;
+      padding: 5px 6px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      background: transparent;
+      color: #57534e;
+      transition: 0.15s ease;
+    }
+
+    .dim-btn:hover {
+      background: rgba(255, 255, 255, 0.65);
+      color: #1e293b;
+    }
+
+    .dim-btn.active {
+      background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%);
+      color: #ffffff;
+      box-shadow: 0 1px 4px rgba(194, 65, 12, 0.35);
+    }
+
+    .sub-anim-btn {
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 6px;
+      border: 1px solid #a7f3d0;
+      background: #ecfdf5;
+      color: #065f46;
+      cursor: pointer;
+      transition: 0.14s ease;
+      text-align: left;
+    }
+
+    .sub-anim-btn:hover {
+      background: #d1fae5;
+      border-color: #10b981;
+    }
+
+    .sub-anim-btn.active {
+      background: linear-gradient(135deg, #059669 0%, #047857 100%);
+      color: #ffffff;
+      border-color: #065f46;
+      box-shadow: 0 1px 4px rgba(4, 120, 87, 0.3);
+      font-weight: 700;
+    }
+
+    .ctrl-card {
+      background: #ffffff;
+      border: 1px solid #eadbc8;
+      border-radius: 8px;
+      padding: 7px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    }
+
+    .ctrl-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: #7c2d12;
+      margin-bottom: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .action-btn {
+      padding: 4px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 6px;
+      border: 1px solid #d6c5b0;
+      background: #fdf8f2;
+      color: #334155;
+      cursor: pointer;
+      transition: 0.14s ease;
+    }
+
+    .action-btn:hover {
+      background: #f3e8d8;
+      border-color: #b45309;
+    }
+
+    .action-btn.active-pill {
+      background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
+      color: #ffffff;
+      border-color: #1e40af;
+      box-shadow: 0 1px 4px rgba(29, 78, 216, 0.25);
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+
+    .metric-pill {
+      background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+      border: 1px solid #fcd34d;
+      border-radius: 7px;
+      padding: 5px 4px;
+      text-align: center;
+    }
+
+    /* ZONA 3: BLOK TENGAH (KANVAS SIMULASI 3D / 2D) */
+    .panel-center {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-height: 440px;
+      box-shadow: 0 1px 5px rgba(15, 23, 42, 0.07);
+    }
+
+    @media (min-width: 1024px) {
+      .panel-center {
+        min-height: 0;
+        height: 100%;
+      }
+    }
+
+    .stage-container {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: 360px;
+      background: radial-gradient(circle at 50% 42%, #172a56 0%, #091126 100%);
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #334155;
+      user-select: none;
+      touch-action: none;
+    }
+
+    @media (min-width: 1024px) {
+      .stage-container {
+        min-height: 0;
+      }
+    }
+
+    .stage-container.light-stage {
+      background: radial-gradient(circle at 50% 45%, #fffefb 0%, #f5efe6 100%);
+      border-color: #d6c5b0;
+    }
+
+    .label-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 4;
+    }
+
+    .label-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .pin-label {
+      position: absolute;
+      background: rgba(9, 17, 38, 0.9);
+      color: #f8fafc;
+      border: 1.5px solid #94a3b8;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 10.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      transform: translate(-50%, -50%);
+      backdrop-filter: blur(4px);
+    }
+
+    .stage-hud {
+      position: absolute;
+      top: 7px;
+      left: 7px;
+      right: 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      gap: 6px;
+      flex-wrap: wrap;
+      z-index: 6;
+    }
+
+    .hud-badge {
+      background: rgba(9, 17, 38, 0.86);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      backdrop-filter: blur(4px);
+    }
+
+    .stage-container.light-stage .hud-badge {
+      background: rgba(255, 253, 249, 0.94);
+      color: #1e293b;
+      border-color: #d6c5b0;
+      box-shadow: 0 2px 6px rgba(120, 53, 15, 0.08);
+    }
+
+    .ecg-strip {
+      width: 100%;
+      height: 76px !important;
+      flex-shrink: 0;
+      background: #020617;
+      border-radius: 7px;
+      border: 1px solid #1e293b;
+      display: none;
+    }
+
+    /* ZONA 4: BLOK KANAN (PENJELASAN KONSEP MODE SCROLL) */
+    .panel-right {
+      background: linear-gradient(180deg, #fffdf9 0%, #f7f3eb 100%);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+      min-height: 0;
+      box-shadow: 0 1px 4px rgba(120, 53, 15, 0.06);
+    }
+
+    .concept-card {
+      background: #ffffff;
+      border: 1px solid #e7d8c5;
+      border-left: 4px solid #047857;
+      border-radius: 7px;
+      padding: 8px 9px;
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: #1e293b;
+    }
+
+    .concept-card h3 {
+      font-size: 12px;
+      font-weight: 800;
+      color: #065f46;
+      margin: 0 0 4px 0;
+    }
+
+    .detail-card {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-left: 4px solid #1d4ed8;
+      border-radius: 7px;
+      padding: 8px 9px;
+      font-size: 11.5px;
+      line-height: 1.48;
+      color: #1e3a8a;
+    }
+
+    .misconception-box {
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      border: 1px solid #fcd34d;
+      border-left: 4px solid #d97706;
+      border-radius: 7px;
+      padding: 8px 9px;
+      font-size: 11.5px;
+      line-height: 1.48;
+      color: #78350f;
+    }
+
+    /* FOOTER TIPIS */
+    .thin-footer {
+      flex-shrink: 0;
+      background: #ede3d5;
+      border-top: 1px solid #d6c5b0;
+      padding: 3px 10px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: #57534e;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #c2410c;
+      cursor: pointer;
+      height: 5px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== ZONA 1: BLOK ATAS (MENU, SUB-MENU & PENGALIH 3D/2D) ==================== -->
+  <header class="top-bar">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-xs shadow">ST</span>
+        <div>
+          <h1 class="text-xs sm:text-sm font-extrabold tracking-tight leading-tight">Sistem Transportasi Internal — Simulasi Interaktif 3D &amp; 2D</h1>
+          <p class="text-[10px] text-teal-100 leading-tight">Media Pembelajaran Interaktif Anatomi &amp; Fisiologi Sirkulasi</p>
+        </div>
+      </div>
+
+      <!-- Legenda Kode Warna Darah & Limfa -->
+      <div class="flex flex-wrap items-center gap-2 text-[10px] bg-slate-950/35 px-2.5 py-1 rounded-full border border-white/15">
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 border border-white/80"></span>Kaya O<sub>2</sub></span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-500 border border-white/80"></span>Miskin O<sub>2</sub> (Kode Diagram)</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-purple-500 border border-white/80"></span>Campuran / Hemolimfa</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 border border-white/80"></span>Cairan Limfa</span>
+      </div>
+    </div>
+
+    <!-- Baris 6 Tab Modul Utama (Header Ultra-Ringkas) -->
+    <nav class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1" id="mainNav">
+      <button class="nav-btn active" data-mod="mod1"><span class="nav-num">1</span>Tipe Sistem Sirkulasi</button>
+      <button class="nav-btn" data-mod="mod2"><span class="nav-num">2</span>Darah &amp; Pembekuan</button>
+      <button class="nav-btn" data-mod="mod3"><span class="nav-num">3</span>Pembuluh &amp; Tekanan Darah</button>
+      <button class="nav-btn" data-mod="mod4"><span class="nav-num">4</span>Evolusi Jantung Vertebrata</button>
+      <button class="nav-btn" data-mod="mod5"><span class="nav-num">5</span>Jantung Manusia &amp; Siklus</button>
+      <button class="nav-btn" data-mod="mod6"><span class="nav-num">6</span>Pola Sirkulasi &amp; Limfatik</button>
+    </nav>
+  </header>
+
+  <!-- ==================== AREA KERJA 3 KOLOM RAPAT (KIRI, TENGAH, KANAN) ==================== -->
+  <div class="workspace-grid">
+
+    <!-- ==================== ZONA 2: BLOK KIRI (KONTROL ANIMASI, SUB-ANIMASI & TELEMETRI) ==================== -->
+    <aside class="panel-left thin-scroll" id="leftPanel">
+      <div class="flex items-center justify-between px-1 pb-1 border-b border-amber-200/80">
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-900">Kontrol &amp; Sub-Animasi</span>
+        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300" id="leftModTag">Modul 1</span>
+      </div>
+
+      <!-- Pengalih Mode Tampilan & Sub-Animasi Terpusat di Panel Kiri -->
+      <div class="ctrl-card bg-amber-50/60 border-amber-300/80">
+        <div class="ctrl-title"><span>Mode Tampilan Simulasi</span></div>
+        <div class="dim-toggle-left" id="globalDimToggle">
+          <button class="dim-btn active" data-dim="3d">Mode 3D Interaktif</button>
+          <button class="dim-btn" data-dim="2d">Mode 2D Anatomis</button>
+        </div>
+
+        <div class="ctrl-title mt-2"><span>Pilih Sub-Animasi / Sub-Materi</span></div>
+        <div class="flex flex-wrap gap-1" id="leftSubMenuBar"></div>
+      </div>
+
+      <!-- Kontrol Modul 1 -->
+      <div id="ctrlMod1" class="space-y-1.5">
+        <div class="ctrl-card">
+          <div class="ctrl-title"><span>Pilih Organisme Model</span></div>
+          <div class="flex flex-wrap gap-1" id="m1OrgButtons"></div>
+        </div>
+        <div class="ctrl-card">
+          <div class="ctrl-title">
+            <span>Laju Aliran Cairan &amp; Difusi</span>
+            <span class="text-orange-700 font-extrabold" id="m1SpeedVal">1.0&times;</span>
+          </div>
+          <input type="range" id="m1Speed" min="0.4" max="2.4" step="0.1" value="1.0" />
+        </div>
+        <div class="ctrl-card bg-sky-50/70 border-sky-200">
+          <div class="text-[10.5px] font-bold text-sky-900 mb-0.5">Hukum Waktu Difusi: <em>t</em> &prop; <em>d</em><sup>2</sup></div>
+          <div class="text-[10.5px] text-slate-700 leading-snug">Jarak 1 &mu;m butuh &lt;1 mdet, sedangkan 1 mm (1.000 &mu;m) butuh ratusan detik sehingga hewan bertubuh tebal memerlukan sistem sirkulasi.</div>
+        </div>
+      </div>
+
+      <!-- Kontrol Modul 2 -->
+      <div id="ctrlMod2" class="space-y-1.5" style="display:none;">
+        <div id="m2CellsControls" class="space-y-1.5">
+          <div class="ctrl-card">
+            <div class="ctrl-title"><span>Inspeksi Elemen Seluler Darah</span></div>
+            <div class="flex flex-wrap gap-1" id="m2CellSelect">
+              <button class="action-btn active-pill" data-cell="all">Semua Sel</button>
+              <button class="action-btn" data-cell="rbc">Eritrosit (RBC)</button>
+              <button class="action-btn" data-cell="neutrophil">Neutrofil</button>
+              <button class="action-btn" data-cell="eosinophil">Eosinofil</button>
+              <button class="action-btn" data-cell="basophil">Basofil</button>
+              <button class="action-btn" data-cell="lymphocyte">Limfosit</button>
+              <button class="action-btn" data-cell="monocyte">Monosit</button>
+              <button class="action-btn" data-cell="platelet">Trombosit</button>
+            </div>
+          </div>
+          <div class="metric-grid">
+            <div class="metric-pill">
+              <div class="text-xs font-extrabold text-amber-700">55%</div>
+              <div class="text-[9.5px] text-slate-700 leading-tight">Plasma (92% Air)</div>
+            </div>
+            <div class="metric-pill">
+              <div class="text-xs font-extrabold text-rose-700">45%</div>
+              <div class="text-[9.5px] text-slate-700 leading-tight">Eritrosit (~5 jt/&mu;L)</div>
+            </div>
+            <div class="metric-pill">
+              <div class="text-xs font-extrabold text-indigo-700">&lt;1%</div>
+              <div class="text-[9.5px] text-slate-700 leading-tight">Buffy Coat</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="m2ClotControls" class="space-y-1.5" style="display:none;">
+          <div class="ctrl-card">
+            <div class="ctrl-title"><span>Tahap Hemostasis (4 Langkah)</span></div>
+            <div class="flex flex-wrap gap-1" id="m2ClotSteps">
+              <button class="action-btn active-pill" data-step="0">Auto Siklus</button>
+              <button class="action-btn" data-step="1">1. Cedera</button>
+              <button class="action-btn" data-step="2">2. Vasokonstriksi</button>
+              <button class="action-btn" data-step="3">3. Sumbat Trombosit</button>
+              <button class="action-btn" data-step="4">4. Jaring Fibrin</button>
+            </div>
+          </div>
+          <div class="ctrl-card">
+            <div class="ctrl-title"><span>Status Faktor Koagulasi</span></div>
+            <div class="flex flex-wrap gap-1" id="m2ClotCond">
+              <button class="action-btn active-pill" data-cond="normal">Normal (Ca<sup>2+</sup> &amp; Vit. K)</button>
+              <button class="action-btn" data-cond="hemophilia">Hemofilia (Defisiensi Faktor)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kontrol Modul 3 -->
+      <div id="ctrlMod3" class="space-y-1.5" style="display:none;">
+        <div id="m3WallsCtrl" class="space-y-1.5">
+          <div class="ctrl-card">
+            <div class="ctrl-title"><span>Jenis Pembuluh Darah</span></div>
+            <div class="flex flex-wrap gap-1" id="m3VesselType">
+              <button class="action-btn active-pill" data-vtype="artery">Arteri</button>
+              <button class="action-btn" data-vtype="vein">Vena (Berkatup)</button>
+              <button class="action-btn" data-vtype="capillary">Kapiler (1 Lapis)</button>
+            </div>
+          </div>
+          <div class="ctrl-card" id="m3PlaqueGroup">
+            <div class="ctrl-title">
+              <span>Plak Aterosklerosis (LDL)</span>
+              <span class="text-rose-700 font-extrabold" id="m3PlaqueVal">0% (Normal)</span>
+            </div>
+            <input type="range" id="m3Plaque" min="0" max="85" step="5" value="0" />
+          </div>
+        </div>
+
+        <div id="m3CapCtrl" class="space-y-1.5" style="display:none;">
+          <div class="ctrl-card">
+            <div class="ctrl-title"><span>Sfingter Prekapiler</span></div>
+            <div class="flex flex-wrap gap-1" id="m3SphincterBtns">
+              <button class="action-btn active-pill" data-sph="rest">Jaringan Istirahat (Tutup)</button>
+              <button class="action-btn" data-sph="active">Jaringan Aktif (Buka)</button>
+            </div>
+          </div>
+          <div class="ctrl-card">
+            <div class="ctrl-title"><span>Pompa Otot Rangka Vena</span></div>
+            <div class="flex flex-wrap gap-1" id="m3VeinPumpBtns">
+              <button class="action-btn active-pill" data-pump="auto">Otomatis</button>
+              <button class="action-btn" data-pump="contract">Otot Kontraksi</button>
+              <button class="action-btn" data-pump="relax">Otot Relaksasi</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="m3ProfCtrl" class="space-y-1.5" style="display:none;">
+          <div class="ctrl-card">
+            <div class="ctrl-title">
+              <span>Posisi Segmen Vaskular</span>
+              <span class="text-blue-700 font-extrabold" id="m3SegVal">Aorta</span>
+            </div>
+            <input type="range" id="m3SegSlider" min="0" max="100" step="1" value="5" />
+          </div>
+          <div class="metric-grid">
+            <div class="metric-pill">
+              <div class="text-[11px] font-extrabold text-rose-700" id="m3BpMetric">120/80</div>
+              <div class="text-[9.5px] text-slate-700">Tekanan (mmHg)</div>
+            </div>
+            <div class="metric-pill">
+              <div class="text-[11px] font-extrabold text-blue-700" id="m3AreaMetric">4,5 cm<sup>2</sup></div>
+              <div class="text-[9.5px] text-slate-700">Luas Total</div>
+            </div>
+            <div class="metric-pill">
+              <div class="text-[11px] font-extrabold text-emerald-700" id="m3VelMetric">40,0 cm/s</div>
+              <div class="text-[9.5px] text-slate-700">Kecepatan</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kontrol Modul 4 -->
+      <div id="ctrlMod4" class="space-y-1.5" style="display:none;">
+        <div class="ctrl-card">
+          <div class="ctrl-title">
+            <span>Laju Denyut Jantung Komparatif</span>
+            <span class="text-orange-700 font-extrabold" id="m4RateVal">60 bpm</span>
+          </div>
+          <input type="range" id="m4Rate" min="25" max="140" step="5" value="60" />
+        </div>
+        <div class="metric-grid">
+          <div class="metric-pill">
+            <div class="text-[11px] font-extrabold text-blue-800" id="m4Chambers">1A + 1V</div>
+            <div class="text-[9.5px] text-slate-700">Ruang</div>
+          </div>
+          <div class="metric-pill">
+            <div class="text-[11px] font-extrabold text-purple-800" id="m4Circuit">Tunggal</div>
+            <div class="text-[9.5px] text-slate-700">Sirkuit</div>
+          </div>
+          <div class="metric-pill">
+            <div class="text-[11px] font-extrabold text-emerald-800" id="m4Sep">Tidak Ada</div>
+            <div class="text-[9.5px] text-slate-700">Pemisahan O<sub>2</sub></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kontrol Modul 5 -->
+      <div id="ctrlMod5" class="space-y-1.5" style="display:none;">
+        <div class="ctrl-card" id="m5AutonomicCard">
+          <div class="ctrl-title"><span>Regulasi Saraf Otonom &amp; Katup</span></div>
+          <div class="flex flex-wrap gap-1" id="m5Presets">
+            <button class="action-btn active-pill" data-pre="rest">Istirahat (72 bpm)</button>
+            <button class="action-btn" data-pre="para">Parasimpatis (ACh &rarr; K<sup>+</sup>)</button>
+            <button class="action-btn" data-pre="symp">Simpatis (NE &rarr; Ca<sup>2+</sup>)</button>
+            <button class="action-btn" data-pre="murmur">Murmur Semilunar</button>
+          </div>
+        </div>
+        <div class="ctrl-card">
+          <div class="ctrl-title">
+            <span>Heart Rate (HR)</span>
+            <span class="text-rose-700 font-extrabold" id="m5HrVal">72 denyut/menit</span>
+          </div>
+          <input type="range" id="m5Hr" min="45" max="165" step="1" value="72" />
+
+          <div class="ctrl-title mt-2">
+            <span>Stroke Volume (SV)</span>
+            <span class="text-blue-700 font-extrabold" id="m5SvVal">70 mL/denyut</span>
+          </div>
+          <input type="range" id="m5Sv" min="45" max="125" step="1" value="70" />
+        </div>
+        <div class="ctrl-card bg-emerald-50/80 border-emerald-300 text-[10.5px] text-emerald-950 font-semibold leading-snug" id="m5CoFormula">
+          Curah Jantung (CO) = SV &times; HR = 70 mL &times; 72/mnt = 5.040 mL/mnt (5,04 L/mnt)
+        </div>
+        <div class="flex flex-wrap gap-1">
+          <button class="action-btn active-pill flex-1" id="m5AudioBtn">&#128266; Stetoskop: MATI</button>
+          <button class="action-btn flex-1" id="m5LabelsBtn">&#127991; Label: ON</button>
+        </div>
+      </div>
+
+      <!-- Kontrol Modul 6 -->
+      <div id="ctrlMod6" class="space-y-1.5" style="display:none;">
+        <div id="m6DoubleCtrl" class="space-y-1.5">
+          <div class="ctrl-card">
+            <div class="ctrl-title"><span>Sorot Jalur Peredaran Darah</span></div>
+            <div class="flex flex-wrap gap-1" id="m6PathBtns">
+              <button class="action-btn active-pill" data-path="all">Semua Sirkuit</button>
+              <button class="action-btn" data-path="pulm">Sirkulasi Pulmonalis</button>
+              <button class="action-btn" data-path="syst">Sirkulasi Sistemik</button>
+              <button class="action-btn" data-path="portal">Vena Porta Hepatika</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="m6StarlingCtrl" class="space-y-1.5" style="display:none;">
+          <div class="ctrl-card">
+            <div class="ctrl-title">
+              <span>Tekanan Ujung Arteri (P<sub>darah</sub>)</span>
+              <span class="text-rose-700 font-extrabold" id="m6ArtPVal">+40 mm Hg</span>
+            </div>
+            <input type="range" id="m6ArtP" min="30" max="60" step="1" value="40" />
+          </div>
+          <div class="ctrl-card">
+            <div class="ctrl-title"><span>Drainase Kapiler Limfatik Buntu</span></div>
+            <div class="flex flex-wrap gap-1" id="m6LymphCond">
+              <button class="action-btn active-pill" data-lcond="normal">Normal (~100 mL/jam)</button>
+              <button class="action-btn" data-lcond="edema">Obstruksi Limfatik (Edema)</button>
+            </div>
+          </div>
+          <div class="ctrl-card bg-amber-50 border-amber-300 text-[10.5px] text-amber-950 font-semibold leading-snug" id="m6StarlingMath">
+            Ujung Arteri: (40 + 3) &minus; 28 = +15 mm Hg (Filtrasi Neto)<br/>
+            Ujung Vena: (15 + 3) &minus; 28 = &minus;10 mm Hg (Absorpsi Neto)
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==================== ZONA 3: BLOK TENGAH (KANVAS SIMULASI 3D / 2D) ==================== -->
+    <main class="panel-center">
+      <div class="stage-container" id="mainStage">
+        <div id="threeWrap" class="w-full h-full"></div>
+        <canvas id="canvas2D" style="display:none;"></canvas>
+        <div class="label-overlay" id="labelOverlay">
+          <svg class="label-svg" id="labelSvg"></svg>
+        </div>
+        <div class="stage-hud">
+          <div class="hud-badge" id="hudTitle">Tanpa Sistem Sirkulasi 3D — Hydra (Cnidaria)</div>
+          <div class="hud-badge" id="hudNote">Seret untuk rotasi 3D | Gulir untuk zoom</div>
+        </div>
+      </div>
+      <!-- Strip EKG Real-time khusus muncul rapat di bawah kanvas pada Modul 5 -->
+      <canvas id="ecgCanvas" class="ecg-strip"></canvas>
+    </main>
+
+    <!-- ==================== ZONA 4: BLOK KANAN (PENJELASAN KONSEP MODE SCROLL) ==================== -->
+    <aside class="panel-right thin-scroll" id="rightPanel">
+      <div class="flex items-center justify-between px-1 pb-1 border-b border-emerald-200">
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-900">Konsep &amp; Analisis Biologis</span>
+        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300">Mode Scroll</span>
+      </div>
+
+      <div class="concept-card" id="conceptMainBox"></div>
+      <div class="detail-card" id="conceptDetailBox"></div>
+      <div class="misconception-box" id="misconceptionBox"></div>
+    </aside>
+
+  </div>
+
+  <!-- ==================== FOOTER TIPIS ==================== -->
+  <footer class="thin-footer">
+    Sistem Transportasi Internal - Zulaikah &amp; Eko
+  </footer>
+
+  <script>
+  (function() {
+    // ==================== HELPER KANVAS 2D & CALLOUT ANATOMI ====================
+    function roundRectPath(ctx, x, y, w, h, r) {
+      let tl = 0, tr = 0, br = 0, bl = 0;
+      if (typeof r === 'number') {
+        tl = tr = br = bl = Math.min(r, w / 2, h / 2);
+      } else if (Array.isArray(r)) {
+        tl = r[0] || 0; tr = r[1] || 0; br = r[2] || 0; bl = r[3] || 0;
+      }
+      ctx.beginPath();
+      ctx.moveTo(x + tl, y);
+      ctx.lineTo(x + w - tr, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + tr);
+      ctx.lineTo(x + w, y + h - br);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - br, y + h);
+      ctx.lineTo(x + bl, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - bl);
+      ctx.lineTo(x, y + tl);
+      ctx.quadraticCurveTo(x, y, x + tl, y);
+      ctx.closePath();
+    }
+
+    function drawCallout(ctx, tx, ty, bx, by, title, sub, color) {
+      const col = color || '#1d4ed8';
+      ctx.save();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([4, 2]);
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(tx, ty, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = '700 10.5px Inter, sans-serif';
+      const w1 = ctx.measureText(title).width;
+      ctx.font = '500 9.5px Inter, sans-serif';
+      const w2 = sub ? ctx.measureText(sub).width : 0;
+      const padX = 7;
+      const boxW = Math.max(w1, w2) + padX * 2;
+      const boxH = sub ? 32 : 21;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cw = ctx.canvas.width / dpr;
+      const ch = ctx.canvas.height / dpr;
+      let rx = Math.max(8, Math.min(cw - boxW - 8, bx - boxW / 2));
+      let ry = Math.max(40, Math.min(ch - boxH - 8, by - boxH / 2));
+
+      ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
+      ctx.shadowBlur = 7;
+      ctx.shadowOffsetY = 2;
+      ctx.fillStyle = 'rgba(255, 253, 249, 0.97)';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.4;
+      roundRectPath(ctx, rx, ry, boxW, boxH, 6);
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.stroke();
+
+      ctx.fillStyle = col;
+      ctx.fillRect(rx, ry, 3.5, boxH);
+
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '700 10.5px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(title, rx + padX + 1, ry + 4);
+
+      if (sub) {
+        ctx.fillStyle = '#57534e';
+        ctx.font = '500 9.5px Inter, sans-serif';
+        ctx.fillText(sub, rx + padX + 1, ry + 17);
+      }
+      ctx.restore();
+    }
+
+    function fitCanvas(canvas) {
+      const parent = canvas.parentElement;
+      const rect = parent ? parent.getBoundingClientRect() : { width: 640, height: 420 };
+      const w = Math.max(280, Math.round(rect.width));
+      const h = Math.max(74, Math.round(rect.height));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { w, h, ctx };
+    }
+
+    function drawShadedPipe(ctx, drawPathFn, width, outerCol, midCol, innerCol) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = outerCol;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      drawPathFn(ctx);
+      ctx.stroke();
+
+      ctx.strokeStyle = midCol;
+      ctx.lineWidth = Math.max(2, width * 0.68);
+      ctx.beginPath();
+      drawPathFn(ctx);
+      ctx.stroke();
+
+      if (innerCol) {
+        ctx.strokeStyle = innerCol;
+        ctx.lineWidth = Math.max(1, width * 0.24);
+        ctx.beginPath();
+        drawPathFn(ctx);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawFlowArrow(ctx, x, y, angle, size, color) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(size, 0);
+      ctx.lineTo(-size * 0.7, -size * 0.58);
+      ctx.lineTo(-size * 0.35, 0);
+      ctx.lineTo(-size * 0.7, size * 0.58);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawRBC2D(ctx, x, y, rx, ry, angle, isOxy) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle || 0);
+      const grad = ctx.createRadialGradient(0, 0, rx * 0.12, 0, 0, rx);
+      if (isOxy !== false) {
+        grad.addColorStop(0, '#fca5a5');
+        grad.addColorStop(0.42, '#ef4444');
+        grad.addColorStop(0.85, '#b91c1c');
+        grad.addColorStop(1, '#7f1d1d');
+      } else {
+        grad.addColorStop(0, '#93c5fd');
+        grad.addColorStop(0.45, '#2563eb');
+        grad.addColorStop(1, '#1e3a8a');
+      }
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // ==================== TEKSTUR PROSEDURAL & PENCAHAYAAN STUDIO 3D ====================
+    const TextureFactory = (() => {
+      function makeTexture(size, drawFn) {
+        if (typeof THREE === 'undefined') return null;
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext('2d');
+        drawFn(ctx, size);
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      const muscleBump = makeTexture(256, (ctx, s) => {
+        ctx.fillStyle = '#808080';
+        ctx.fillRect(0, 0, s, s);
+        for (let y = 0; y < s; y += 4) {
+          const shade = 110 + Math.sin(y * 0.35) * 35;
+          ctx.strokeStyle = `rgb(${shade},${shade},${shade})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          for (let x = 0; x <= s; x += 16) {
+            ctx.lineTo(x, y + Math.sin(x * 0.08 + y * 0.1) * 2.5);
+          }
+          ctx.stroke();
+        }
+      });
+
+      const organicBump = makeTexture(256, (ctx, s) => {
+        ctx.fillStyle = '#808080';
+        ctx.fillRect(0, 0, s, s);
+        for (let i = 0; i < 450; i++) {
+          const x = (i * 73) % s;
+          const y = (i * 137) % s;
+          const r = 3 + (i % 8);
+          const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+          g.addColorStop(0, 'rgba(220,220,220,0.45)');
+          g.addColorStop(1, 'rgba(110,110,110,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+
+      const plaqueTex = makeTexture(256, (ctx, s) => {
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(0, 0, s, s);
+        for (let i = 0; i < 160; i++) {
+          const x = (i * 53) % s;
+          const y = (i * 97) % s;
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(254, 240, 138, 0.7)' : 'rgba(202, 138, 4, 0.45)';
+          ctx.beginPath();
+          ctx.arc(x, y, 5 + (i % 7), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+
+      return { muscleBump, organicBump, plaqueTex };
+    })();
+
+    function setupStudioLights(scene) {
+      const hemi = new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 0.8);
+      scene.add(hemi);
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.05);
+      keyLight.position.set(5, 8, 7);
+      scene.add(keyLight);
+      const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.65);
+      rimLight.position.set(-6, 4, -6);
+      scene.add(rimLight);
+      const fillLight = new THREE.PointLight(0xfef08a, 0.35, 25);
+      fillLight.position.set(0, -5, 4);
+      scene.add(fillLight);
+    }
+
+    function wetTissueMat(colorHex, opts) {
+      const o = opts || {};
+      return new THREE.MeshPhysicalMaterial({
+        color: colorHex,
+        roughness: o.roughness !== undefined ? o.roughness : 0.34,
+        metalness: 0.04,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.25,
+        bumpMap: o.bumpMap || TextureFactory.organicBump,
+        bumpScale: 0.018,
+        transparent: !!o.transparent,
+        opacity: o.opacity !== undefined ? o.opacity : 1.0,
+        side: o.side || THREE.FrontSide,
+        emissive: o.emissive || 0x000000,
+        emissiveIntensity: o.emissiveIntensity || 0
+      });
+    }
+
+    function attachOrbitControls(wrapEl, camera, targetVec, initSph) {
+      const sph = {
+        theta: initSph.theta || 0.2,
+        phi: initSph.phi || 1.38,
+        radius: initSph.radius || 7.2
+      };
+      let dragging = false;
+      let lastX = 0, lastY = 0;
+
+      function updateCam() {
+        sph.phi = Math.max(0.28, Math.min(Math.PI - 0.28, sph.phi));
+        sph.radius = Math.max(3.6, Math.min(13.5, sph.radius));
+        camera.position.x = targetVec.x + sph.radius * Math.sin(sph.phi) * Math.sin(sph.theta);
+        camera.position.y = targetVec.y + sph.radius * Math.cos(sph.phi);
+        camera.position.z = targetVec.z + sph.radius * Math.sin(sph.phi) * Math.cos(sph.theta);
+        camera.lookAt(targetVec);
+      }
+      updateCam();
+
+      wrapEl.addEventListener('pointerdown', e => {
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+      });
+      window.addEventListener('pointerup', () => { dragging = false; });
+      window.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        sph.theta -= dx * 0.0085;
+        sph.phi -= dy * 0.0085;
+        updateCam();
+      });
+      wrapEl.addEventListener('wheel', e => {
+        e.preventDefault();
+        sph.radius += e.deltaY * 0.004;
+        updateCam();
+      }, { passive: false });
+
+      return { updateCam };
+    }
+
+    function syncThreeSize(obj) {
+      if (!obj || !obj.wrap) return;
+      const rect = obj.wrap.getBoundingClientRect();
+      const w = Math.max(280, Math.round(rect.width));
+      const h = Math.max(220, Math.round(rect.height));
+      if (obj.lastW !== w || obj.lastH !== h) {
+        obj.lastW = w;
+        obj.lastH = h;
+        obj.camera.aspect = w / h;
+        obj.camera.updateProjectionMatrix();
+        obj.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        obj.renderer.setSize(w, h, true);
+      }
+    }
+
+    function render3DLabels(items, camera, overlayEl, svgEl, show) {
+      if (!show || !items || items.length === 0) {
+        overlayEl.style.display = 'none';
+        return;
+      }
+      overlayEl.style.display = 'block';
+      const rect = overlayEl.getBoundingClientRect();
+      const w = rect.width || 600;
+      const h = rect.height || 460;
+
+      while (overlayEl.children.length > 1) {
+        overlayEl.removeChild(overlayEl.lastChild);
+      }
+      let linesHtml = '';
+
+      items.forEach(item => {
+        const proj = item.pos.clone().project(camera);
+        if (proj.z > 1) return;
+        const sx = (proj.x * 0.5 + 0.5) * w;
+        const sy = (-proj.y * 0.5 + 0.5) * h;
+        const lx = Math.max(76, Math.min(w - 76, sx + (item.ox || 0)));
+        const ly = Math.max(46, Math.min(h - 22, sy + (item.oy || -26)));
+        const col = item.color || '#38bdf8';
+
+        linesHtml += `<line x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${lx.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="${col}" stroke-width="1.6" stroke-dasharray="3,2"/>`;
+        linesHtml += `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="3.5" fill="#ffffff" stroke="${col}" stroke-width="2"/>`;
+
+        const pill = document.createElement('div');
+        pill.className = 'pin-label';
+        pill.style.left = `${lx}px`;
+        pill.style.top = `${ly}px`;
+        pill.style.borderColor = col;
+        pill.textContent = item.text;
+        overlayEl.appendChild(pill);
+      });
+      svgEl.innerHTML = linesHtml;
+    }
+
+    // ==================== STATE GLOBAL & KONFIGURASI SUB-MENU ATAS ====================
+    const appState = {
+      mod: 'mod1',
+      dim: '3d'
+    };
+
+    const m1State = { tab: 'none', org: 'hydra', speed: 1.0 };
+    const m2State = { tab: 'cells', cellFocus: 'all', clotStep: 0, clotCond: 'normal' };
+    const m3State = { tab: 'walls', vtype: 'artery', plaque: 0, sphincter: 'rest', pump: 'auto', seg: 5 };
+    const m4State = { taxon: 'fish', rate: 60 };
+    const m5State = { sub: 'cycle', hr: 72, sv: 70, preset: 'rest', audio: false, showLabels: true, lastSoundPhase: -1 };
+    const m6State = { tab: 'double', path: 'all', artP: 40, lcond: 'normal' };
+
+    const leftSubMenus = {
+      mod1: [
+        { val: 'none', label: 'Tanpa Sistem Sirkulasi' },
+        { val: 'open', label: 'Sirkulasi Terbuka (Hemolimfa)' },
+        { val: 'closed', label: 'Sirkulasi Tertutup (Annelida)' }
+      ],
+      mod2: [
+        { val: 'cells', label: 'Komponen & Sel Darah' },
+        { val: 'clot', label: 'Kaskade Pembekuan Darah' }
+      ],
+      mod3: [
+        { val: 'walls', label: 'Dinding & Plak Aterosklerosis' },
+        { val: 'capillary', label: 'Sfingter & Pompa Vena' },
+        { val: 'profile', label: 'Grafik Tekanan & Kecepatan' }
+      ],
+      mod4: [
+        { val: 'fish', label: 'Ikan (2 Ruang)' },
+        { val: 'amphibian', label: 'Amfibi (3 Ruang)' },
+        { val: 'reptile', label: 'Reptil (Sekat Parsial)' },
+        { val: 'croc', label: 'Buaya (4 Ruang)' },
+        { val: 'mammal', label: 'Burung & Mamalia (4 Ruang)' }
+      ],
+      mod5: [
+        { val: 'cycle', label: 'Siklus & Konduksi Jantung' },
+        { val: 'autonomic', label: 'Regulasi Saraf Otonom' }
+      ],
+      mod6: [
+        { val: 'double', label: 'Sirkulasi Ganda & Porta Hepatika' },
+        { val: 'starling', label: 'Gaya Starling & Kapiler Limfatik' }
+      ]
+    };
+
+    function getActiveSubVal(mod) {
+      if (mod === 'mod1') return m1State.tab;
+      if (mod === 'mod2') return m2State.tab;
+      if (mod === 'mod3') return m3State.tab;
+      if (mod === 'mod4') return m4State.taxon;
+      if (mod === 'mod5') return m5State.sub;
+      return m6State.tab;
+    }
+
+    function renderLeftSubMenu() {
+      const bar = document.getElementById('leftSubMenuBar');
+      bar.innerHTML = '';
+      const items = leftSubMenus[appState.mod] || [];
+      const curVal = getActiveSubVal(appState.mod);
+
+      items.forEach(item => {
+        const btn = document.createElement('button');
+        btn.className = 'sub-anim-btn' + (curVal === item.val ? ' active' : '');
+        btn.textContent = item.label;
+        btn.addEventListener('click', () => {
+          if (appState.mod === 'mod1') {
+            m1State.tab = item.val;
+            m1State.org = m1OrgsByTab[m1State.tab][0].id;
+            renderM1OrgButtons();
+          } else if (appState.mod === 'mod2') {
+            m2State.tab = item.val;
+            document.getElementById('m2CellsControls').style.display = m2State.tab === 'cells' ? 'block' : 'none';
+            document.getElementById('m2ClotControls').style.display = m2State.tab === 'clot' ? 'block' : 'none';
+          } else if (appState.mod === 'mod3') {
+            m3State.tab = item.val;
+            document.getElementById('m3WallsCtrl').style.display = m3State.tab === 'walls' ? 'block' : 'none';
+            document.getElementById('m3CapCtrl').style.display = m3State.tab === 'capillary' ? 'block' : 'none';
+            document.getElementById('m3ProfCtrl').style.display = m3State.tab === 'profile' ? 'block' : 'none';
+          } else if (appState.mod === 'mod4') {
+            m4State.taxon = item.val;
+            updateM4Metrics();
+          } else if (appState.mod === 'mod5') {
+            m5State.sub = item.val;
+            const autoCard = document.getElementById('m5AutonomicCard');
+            if (autoCard) {
+              autoCard.style.borderColor = m5State.sub === 'autonomic' ? '#ea580c' : '#eadbc8';
+              autoCard.style.backgroundColor = m5State.sub === 'autonomic' ? '#fff7ed' : '#ffffff';
+            }
+          } else if (appState.mod === 'mod6') {
+            m6State.tab = item.val;
+            document.getElementById('m6DoubleCtrl').style.display = m6State.tab === 'double' ? 'block' : 'none';
+            document.getElementById('m6StarlingCtrl').style.display = m6State.tab === 'starling' ? 'block' : 'none';
+          }
+          renderLeftSubMenu();
+          updateRightConcepts();
+        });
+        bar.appendChild(btn);
+      });
+    }
+
+    // ==================== PENGALIH MODUL & PENGALIH MODE 3D / 2D ====================
+    document.querySelectorAll('#mainNav .nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#mainNav .nav-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        appState.mod = btn.dataset.mod;
+
+        const modNum = appState.mod.replace('mod', '');
+        document.getElementById('leftModTag').textContent = `Modul ${modNum}`;
+
+        ['mod1', 'mod2', 'mod3', 'mod4', 'mod5', 'mod6'].forEach(m => {
+          const ctrl = document.getElementById('ctrl' + m.charAt(0).toUpperCase() + m.slice(1));
+          if (ctrl) ctrl.style.display = (m === appState.mod) ? 'block' : 'none';
+        });
+
+        document.getElementById('ecgCanvas').style.display = (appState.mod === 'mod5') ? 'block' : 'none';
+        document.getElementById('hudNote').textContent = appState.dim === '3d'
+          ? 'Seret untuk rotasi 3D | Gulir untuk zoom'
+          : 'Tampilan Diagram Anatomis 2D Beranimasi';
+
+        renderLeftSubMenu();
+        updateRightConcepts();
+        syncAllDimensions();
+      });
+    });
+
+    document.querySelectorAll('#globalDimToggle .dim-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#globalDimToggle .dim-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        appState.dim = btn.dataset.dim;
+        const is3D = appState.dim === '3d';
+        document.getElementById('threeWrap').style.display = is3D ? 'block' : 'none';
+        document.getElementById('canvas2D').style.display = is3D ? 'none' : 'block';
+        document.getElementById('mainStage').classList.toggle('light-stage', !is3D);
+        document.getElementById('hudNote').textContent = is3D
+          ? 'Seret untuk rotasi 3D | Gulir untuk zoom'
+          : 'Tampilan Diagram Anatomis 2D Beranimasi';
+        syncAllDimensions();
+      });
+    });
+
+    // ==================== KONTEN PENJELASAN BLOK KANAN (TERINTEGRASI & DINAMIS) ====================
+    function updateRightConcepts() {
+      const mainBox = document.getElementById('conceptMainBox');
+      const detailBox = document.getElementById('conceptDetailBox');
+      const miscBox = document.getElementById('misconceptionBox');
+
+      if (appState.mod === 'mod1') {
+        if (m1State.org === 'hydra') {
+          mainBox.innerHTML = '<h3>Tanpa Sistem Sirkulasi — Hydra (Cnidaria)</h3>Hewan diploblastik ini hanya memiliki dinding tubuh setebal <strong>2 lapis sel</strong> (ektodermis dan gastrodermis). Semua sel tubuh berada cukup dekat dengan lingkungan air luar maupun cairan dalam <em>rongga gastrovaskular</em> sehingga pertukaran O<sub>2</sub>, CO<sub>2</sub>, nutrien, dan zat sisa berlangsung melalui difusi sederhana.';
+          detailBox.innerHTML = '<strong>Efisiensi Difusi &amp; Ukuran Tubuh:</strong> Karena waktu difusi berbanding lurus dengan kuadrat jarak (<em>t</em> &prop; <em>d</em><sup>2</sup>), difusi hanya efisien untuk jarak &lt; 1 mm. Kontraksi tubuh Hydra membantu mengaduk cairan di dalam rongga gastrovaskular.';
+          miscBox.innerHTML = '<strong>Antisipasi Miskonsepsi:</strong> Rongga gastrovaskular pada Hydra dan Planaria berfungsi ganda (pencernaan ekstraseluler sekaligus distribusi nutrien secara difusi), <em>bukan</em> sistem pembuluh darah sejati.';
+        } else if (m1State.org === 'planaria') {
+          mainBox.innerHTML = '<h3>Tanpa Sistem Sirkulasi — Planaria (Platyhelminthes)</h3>Tubuh pipih dorsoventral memaksimalkan rasio luas permukaan terhadap volume, sementara <em>rongga gastrovaskular bercabang tiga</em> menjangkau hampir seluruh bagian tubuh untuk mendistribusikan hasil pencernaan secara difusi.';
+          detailBox.innerHTML = '<strong>Pertukaran Gas Kutaneus:</strong> Planaria tidak memiliki insang maupun paru-paru; seluruh permukaan kulit luarnya yang tipis dan lembap bertindak sebagai membran pertukaran gas O<sub>2</sub> dan CO<sub>2</sub>.';
+          miscBox.innerHTML = '<strong>Antisipasi Miskonsepsi:</strong> Meskipun Planaria memiliki sistem saraf tangga tali dan protonefridia, hewan ini <em>tidak memiliki</em> rongga tubuh (aselomata) maupun pembuluh darah.';
+        } else if (m1State.org === 'mollusk') {
+          mainBox.innerHTML = '<h3>Sirkulasi Terbuka — Moluska (Kerang &amp; Siput)</h3>Jantung (terdiri atas 2 atrium dan 1 ventrikel) memompa cairan <strong>hemolimfa</strong> melalui pembuluh pendek yang bermuara langsung ke sinus <em>hemosol</em> yang membasahi organ-organ internal secara langsung.';
+          detailBox.innerHTML = '<strong>Pigmen Respirasi Hemosianin:</strong> Banyak moluska menggunakan <em>hemosianin</em> yang mengandung atom tembaga (Cu) terlarut dalam hemolimfa—berwarna biru pucat saat mengikat O<sub>2</sub> dan tak berwarna saat melepas O<sub>2</sub>.';
+          miscBox.innerHTML = '<strong>Antisipasi Miskonsepsi:</strong> Pada sistem sirkulasi terbuka, tidak ada batas antara darah dan cairan interstisial; cairan gabungan yang membasahi sel-sel jaringan disebut <strong>hemolimfa</strong>.';
+        } else if (m1State.org === 'arthropod') {
+          mainBox.innerHTML = '<h3>Sirkulasi Terbuka — Arthropoda (Belalang)</h3>Jantung tubular dorsal berkontraksi memompa hemolimfa ke aorta anterior menuju sinus hemosol. Saat jantung berelaksasi, tekanan turun dan hemolimfa ditarik kembali ke dalam jantung melalui lubang-lubang berkatup yang disebut <strong>ostia</strong>.';
+          detailBox.innerHTML = '<strong>Pemisahan Fungsi Transpor:</strong> Pada serangga, sistem sirkulasi terbuka bertekanan rendah cukup untuk mengedarkan nutrien, hormon, dan sel imun (hemosit) karena gerakan tubuh turut mengaduk hemolimfa.';
+          miscBox.innerHTML = '<strong>Antisipasi Miskonsepsi (Krusial!):</strong> Pada serangga, <strong>hemolimfa TIDAK mengangkut O<sub>2</sub></strong>! Oksigen disalurkan langsung ke sel-sel jaringan melalui jaringan pipa udara bercabang (<strong>sistem trakea</strong>) yang terpisah dari hemolimfa.';
+        } else {
+          mainBox.innerHTML = '<h3>Sirkulasi Tertutup — Cacing Tanah (Annelida)</h3>Darah tetap terkurung sepenuhnya di dalam pembuluh darah dan terpisah dari cairan interstisial. <strong>Pembuluh dorsal</strong> mengalirkan darah ke arah kepala, lalu dipompa ke bawah oleh <strong>5 pasang lengkung aorta</strong> kontraktil menuju <strong>pembuluh ventral</strong>.';
+          detailBox.innerHTML = '<strong>Kapiler Kulit &amp; Segmental:</strong> Dari pembuluh ventral, cabang-cabang pembuluh segmental mengalirkan darah ke anyaman kapiler di dinding usus, nefridia, dan permukaan kulit untuk pertukaran gas sebelum kembali ke pembuluh dorsal.';
+          miscBox.innerHTML = '<strong>Antisipasi Miskonsepsi:</strong> Darah cacing tanah berwarna merah karena mengandung <strong>hemoglobin</strong>, tetapi molekul hemoglobin tersebut <em>terlarut bebas dalam plasma darah</em>, bukan dikemas di dalam sel eritrosit seperti pada vertebrata.';
+        }
+      } else if (appState.mod === 'mod2') {
+        if (m2State.tab === 'cells') {
+          const cellDesc = {
+            all: 'Darah vertebrata adalah jaringan ikat cair yang terdiri atas <strong>55% matriks plasma</strong> dan <strong>45% elemen seluler</strong> (eritrosit, 5 jenis leukosit, serta trombosit) dengan pH fisiologis stabil sekitar 7,4.',
+            rbc: '<strong>Eritrosit (Sel Darah Merah):</strong> Berbentuk cakram bikonkaf berdiameter 7–8 &mu;m untuk memperluas rasio permukaan-volume difusi O<sub>2</sub>. Setiap eritrosit manusia memuat ~250 juta molekul hemoglobin.',
+            neutrophil: '<strong>Neutrofil (~60% Leukosit):</strong> Granulosit berinti 3–5 lobus yang paling melimpah; merupakan sel fagositik pertama yang tiba di jaringan terinfeksi bakteri melalui kemotaksis.',
+            eosinophil: '<strong>Eosinofil (1–3% Leukosit):</strong> Inti berlobus dua dengan granula merah-oranye; meredakan reaksi alergi dengan mendegradasi histamin serta menyerang cacing parasit besar.',
+            basophil: '<strong>Basofil (~1% Leukosit):</strong> Memiliki granula padat biru-ungu yang melepaskan <strong>histamin</strong> (pelebar pembuluh saat inflamasi) dan <strong>heparin</strong> (antikoagulan pencegah pembekuan prematur).',
+            lymphocyte: '<strong>Limfosit (25–35% Leukosit):</strong> Agranulosit berinti bulat besar yang berperan dalam kekebalan adaptif: <em>Limfosit B</em> menghasilkan antibodi dan <em>Limfosit T</em> menghancurkan sel terinfeksi virus.',
+            monocyte: '<strong>Monosit (~6% Leukosit):</strong> Leukosit terbesar (15–20 &mu;m) berinti tapal kuda yang bermigrasi keluar pembuluh darah dan berdiferensiasi menjadi <strong>makrofag</strong> pembersih patogen.',
+            platelet: '<strong>Trombosit (150.000–400.000/&mu;L):</strong> Fragmen sitoplasma tak berinti (1–2 &mu;m) hasil pecahan sel raksasa <em>megakariosit</em> di sumsum tulang merah yang memicu hemostasis.'
+          };
+          mainBox.innerHTML = `<h3>Komponen &amp; Elemen Seluler Darah</h3>${cellDesc[m2State.cellFocus]}`;
+          detailBox.innerHTML = '<strong>Protein Plasma &amp; Hematopoiesis:</strong> Plasma mengandung 92% air dan 7% protein: <em>albumin</em> (penjaga tekanan osmotik &amp; pH), <em>globulin</em> (imunoglobulin &amp; transpor lipid), serta <em>fibrinogen</em> (faktor pembekuan). Seluruh sel darah berasal dari <strong>sel punca multipoten</strong> di sumsum tulang merah.';
+        } else {
+          mainBox.innerHTML = '<h3>Kaskade Pembekuan Darah (Hemostasis)</h3>Ketika endotelium pembuluh darah robek, jaringan ikat berkolagen di bawahnya terpapar dan memicu empat tahap perlindungan cepat guna mencegah kehilangan darah berlebihan.';
+          detailBox.innerHTML = m2State.clotCond === 'hemophilia'
+            ? '<strong class="text-rose-700">Patofisiologi Hemofilia:</strong> Mutasi genetik menyebabkan defisiensi Faktor VIII (Hemofilia A) atau Faktor IX (Hemofilia B), sehingga konversi <em>Protrombin &rarr; Trombin</em> terhambat dan jaring fibrin tidak terbentuk.'
+            : '<strong>Urutan Enzimatik:</strong> (1) Cedera memaparkan kolagen, (2) Vasokonstriksi otot polos menyempitkan lumen, (3) Trombosit melekat membentuk sumbat, (4) Faktor pembekuan + <strong>Ca<sup>2+</sup> &amp; Vitamin K</strong> mengubah <em>Protrombin &rarr; Trombin</em>, yang lalu memotong <em>Fibrinogen &rarr; Benang Fibrin</em>.';
+        }
+        miscBox.innerHTML = '<strong>Antisipasi Miskonsepsi:</strong> (1) Eritrosit bikonkaf <em>tanpa inti</em> hanya ditemukan pada mamalia; burung, reptil, amfibi, dan ikan memiliki eritrosit oval <strong>berinti</strong>. (2) Trombosit bukanlah sel utuh, melainkan fragmen membran sitoplasma dari megakariosit.';
+      } else if (appState.mod === 'mod3') {
+        if (m3State.tab === 'walls') {
+          mainBox.innerHTML = '<h3>Struktur &amp; Fungsi Dinding Pembuluh Darah</h3>Semua pembuluh darah dilapisi satu lapis sel pipih <strong>endotelium</strong> licin di bagian dalam. Arteri memiliki lapisan otot polos dan serat elastis jauh lebih tebal dibanding vena untuk meredam lonjakan tekanan sistolik.';
+          detailBox.innerHTML = m3State.plaque > 0
+            ? `<strong class="text-rose-700">Aterosklerosis (${m3State.plaque}%):</strong> Kerusakan endotel memicu penumpukan kolesterol LDL teroksidasi, makrofag (<em>sel busa</em>), dan tutup fibrosa yang mempersempit lumen arteri dan meningkatkan risiko trombosis.`
+            : '<strong>Perbedaan Arteri, Vena &amp; Kapiler:</strong> Arteri menjaga tekanan tinggi selama diastol melalui rekoil elastis; vena bertekanan rendah memiliki lumen lebar dan katup satu arah; kapiler hanya tersusun atas 1 lapis endotelium agar difusi berlangsung optimal.';
+        } else if (m3State.tab === 'capillary') {
+          mainBox.innerHTML = '<h3>Regulasi Aliran Kapiler &amp; Pompa Vena</h3>Tidak semua kapiler dialiri darah secara penuh pada saat bersamaan. Cincin otot polos <strong>sfingter prekapiler</strong> mengatur distribusi aliran darah sesuai aktivitas metabolik tiap organ.';
+          detailBox.innerHTML = '<strong>Mekanisme Pompa Otot Rangka:</strong> Karena tekanan darah di vena sangat rendah, pengembalian darah dari tungkai melawan gravitasi dibantu oleh kontraksi otot rangka yang menekan dinding vena dan mendorong darah melewati <strong>katup semilunar dua daun</strong>.';
+        } else {
+          mainBox.innerHTML = '<h3>Hemodinamika: Tekanan, Luas &amp; Kecepatan</h3>Tekanan darah turun paling tajam saat melewati <strong>arteriol</strong> yang berdiameter sempit dan berresistensi tinggi, sehingga aliran masuk ke kapiler yang rapuh menjadi halus dan tidak berdenyut.';
+          detailBox.innerHTML = '<strong>Hukum Kontinuitas Fluida (<em>Q = A &times; v</em>):</strong> Meskipun diameter satu kapiler sangat kecil (~8 &mu;m), percabangan jutaan kapiler menghasilkan <strong>luas penampang gabungan</strong> terbesar (~4.500 cm<sup>2</sup>), memperlambat laju darah menjadi ~0,1 cm/s.';
+        }
+        miscBox.innerHTML = '<strong>Antisipasi Miskonsepsi:</strong> Melambatnya aliran darah di kapiler <em>bukan</em> disebabkan oleh sumbatan, melainkan akibat <strong>luas penampang total gabungan</strong> seluruh kapiler jauh lebih besar daripada aorta—memberi waktu cukup untuk pertukaran zat.';
+      } else if (appState.mod === 'mod4') {
+        const evoNotes = {
+          fish: ['<h3>Jantung Ikan (2 Ruang — Sirkuit Tunggal)</h3>Terdiri atas <em>sinus venosus</em>, 1 atrium, 1 ventrikel, dan <em>konus arteriosus</em>. Darah miskin O<sub>2</sub> dipompa ke kapiler insang untuk oksigenasi, lalu langsung mengalir ke kapiler sistemik sebelum kembali ke jantung.', '<strong>Konsekuensi Tekanan Tunggal:</strong> Melewati dua anyaman kapiler secara berurutan (insang lalu tubuh) menurunkan tekanan darah sistemik secara signifikan.'],
+          amphibian: ['<h3>Jantung Amfibi (3 Ruang — Sirkuit Ganda)</h3>Memiliki 2 atrium (kanan menerima darah sistemik, kiri menerima darah paru-paru) dan 1 ventrikel tunggal. Lipatan spiral pada <strong>konus arteriosus</strong> mengarahkan darah kaya O<sub>2</sub> ke arkus sistemik dan darah miskin O<sub>2</sub> ke arkus pulmokutaneus.', '<strong>Adaptasi Pertukaran Gas Ganda:</strong> Pertukaran gas terjadi di paru-paru dan kulit lembap (<em>sirkuit pulmokutaneus</em>), sehingga pencampuran sebagian di ventrikel tunggal tetap mencukupi kebutuhan metabolisme ektoterm.'],
+          reptile: ['<h3>Jantung Reptil Non-Buaya (Sekat Parsial)</h3>Kadal, ular, dan kura-kura memiliki 2 atrium dan ventrikel yang terbagi oleh <strong>sekat interventrikular tidak lengkap</strong>, yang secara fungsional meminimalkan pencampuran darah kaya dan miskin O<sub>2</sub>.', '<strong>Keuntungan Pirau Paru (Pulmonary Shunt):</strong> Saat reptil menyelam dan menahan napas, resistensi pembuluh paru meningkat sehingga darah dialihkan langsung ke sirkuit sistemik tanpa membuang energi memompa ke paru yang tidak aktif.'],
+          croc: ['<h3>Jantung Buaya &amp; Aligator (4 Ruang Lengkap Pertama)</h3>Pada ordo <em>Crocodilia</em>, sekat interventrikular telah menutup sempurna menjadi 4 ruang terpisah (2 atrium + 2 ventrikel), namun masih memiliki penghubung khusus <em>foramen Panizza</em> di pangkal aorta.', '<strong>Transisi Evolusioner Penting:</strong> Pemisahan total darah beroksigen dan terdeoksigenasi di dalam bilik ventrikel merupakan tonggak evolusi utama pada garis keturunan arkosaurus (buaya dan burung).'],
+          mammal: ['<h3>Jantung Burung &amp; Mamalia (4 Ruang Terpisah Total)</h3>Terbagi sempurna menjadi sisi kanan (pompa pulmonalis bertekanan rendah) dan sisi kiri (pompa sistemik bertekanan tinggi) tanpa ada pencampuran darah sedikit pun.', '<strong>Dukungan Metabolisme Endoterm:</strong> Hewan endotermik membutuhkan O<sub>2</sub> ~10 kali lebih banyak daripada ektoterm berukuran sama; pemisahan sirkuit ganda bertekanan tinggi menjamin pasokan O<sub>2</sub> maksimal ke seluruh jaringan aktif.']
+        };
+        mainBox.innerHTML = evoNotes[m4State.taxon][0];
+        detailBox.innerHTML = evoNotes[m4State.taxon][1];
+        miscBox.innerHTML = '<strong>Antisipasi Miskonsepsi:</strong> Tidak semua reptil berjantung 3 ruang dengan sekat parsial! <strong>Buaya dan aligator</strong> memiliki <em>4 ruang jantung lengkap</em> dengan sekat interventrikular utuh.';
+      } else if (appState.mod === 'mod5') {
+        mainBox.innerHTML = '<h3>Jantung Manusia &amp; Siklus Jantung (0,8 Detik)</h3>Terdiri atas 4 ruang: Atrium Kanan &amp; Ventrikel Kanan (sirkuit pulmonalis) serta Atrium Kiri &amp; Ventrikel Kiri (sirkuit sistemik, dinding miokardium paling tebal). Katup <strong>Trikuspid</strong> dan <strong>Mitral (Bikuspid)</strong> mencegah arus balik ke atrium, sedangkan katup <strong>Semilunar</strong> menjaga pangkal aorta dan arteri pulmonalis.';
+        detailBox.innerHTML = '<strong>Sistem Konduksi Listrik &amp; EKG:</strong> Impuls listrik berawal dari alat pacu jantung <strong>Nodus Sinoatrial (SA)</strong> (<em>Gelombang P</em> = sistol atrium) &rarr; ditunda 0,1 dtk di <strong>Nodus Atrioventrikular (AV)</strong> &rarr; menyebar cepat lewat <em>Berkas His</em> &amp; <em>Serabut Purkinje</em> (<em>Kompleks QRS</em> = sistol ventrikel) &rarr; repolarisasi (<em>Gelombang T</em> = diastol ventrikel).';
+        miscBox.innerHTML = '<strong>Antisipasi Miskonsepsi:</strong> Katup jantung membuka dan menutup secara <strong>pasif akibat perbedaan tekanan darah</strong>. <em>Chordae tendineae</em> dan <em>otot papilaris</em> tidak menarik katup agar terbuka, melainkan menahan daun katup AV agar tidak terbalik (prolaps) ke dalam atrium saat ventrikel berkontraksi kuat.';
+      } else {
+        if (m6State.tab === 'double') {
+          mainBox.innerHTML = '<h3>Sirkulasi Ganda &amp; Sistem Porta Hepatika</h3>Darah melewati jantung dua kali dalam satu siklus lengkap: <strong>sirkuit pulmonalis</strong> (pertukaran gas di alveoli paru) dan <strong>sirkuit sistemik</strong> (distribusi O<sub>2</sub> &amp; nutrien ke seluruh organ tubuh).';
+          detailBox.innerHTML = '<strong>Jalur Khusus Vena Porta Hepatika:</strong> Darah dari kapiler usus halus yang kaya glukosa dan asam amino tidak langsung menuju vena kava, melainkan dialirkan lewat <strong>vena porta hepatika</strong> menuju anyaman kapiler kedua (<em>sinusoid hati</em>) untuk regulasi kadar glukosa (glikogen) dan detoksifikasi zat racun.';
+        } else {
+          mainBox.innerHTML = '<h3>Keseimbangan Gaya Starling &amp; Sistem Limfatik</h3>Pertukaran cairan menembus dinding kapiler ditentukan oleh selisih antara <strong>tekanan hidrostatik darah</strong> (mendorong cairan keluar) dan <strong>tekanan osmotik koloid protein plasma</strong> (&minus;28 mm Hg, menarik cairan masuk).';
+          detailBox.innerHTML = '<strong>Peran Kapiler Limfatik Buntu:</strong> Sekitar 90% cairan yang terfiltrasi di ujung arteri diserap kembali di ujung vena. Sisa ~10% cairan interstisial dan protein bocor diserap oleh <strong>kapiler limfatik berujung buntu</strong> (dengan sel endotel tumpang tindih seperti katup ayun satu arah) dan dikembalikan ke darah di dekat vena subklavia.';
+        }
+        miscBox.innerHTML = '<strong>Antisipasi Miskonsepsi:</strong> (1) Definisi <strong>arteri</strong> adalah pembuluh yang membawa darah <em>keluar dari jantung</em>, sedangkan <strong>vena</strong> <em>menuju jantung</em>—bukan berdasarkan kadar O<sub>2</sub>! <em>Arteri pulmonalis</em> mengangkut darah miskin O<sub>2</sub>, sedangkan <em>vena pulmonalis</em> mengangkut darah kaya O<sub>2</sub>. (2) Warna biru pada diagram hanyalah kode visual; darah miskin O<sub>2</sub> sebenarnya berwarna merah tua marun.';
+      }
+    }
+
+    // ==================== KONTROL MODUL 1 ====================
+    const m1OrgsByTab = {
+      none: [
+        { id: 'hydra', label: 'Hydra (Cnidaria)' },
+        { id: 'planaria', label: 'Planaria (Platyhelminthes)' }
+      ],
+      open: [
+        { id: 'mollusk', label: 'Kerang / Moluska' },
+        { id: 'arthropod', label: 'Belalang / Serangga' }
+      ],
+      closed: [
+        { id: 'earthworm', label: 'Cacing Tanah (Annelida)' }
+      ]
+    };
+
+    function renderM1OrgButtons() {
+      const box = document.getElementById('m1OrgButtons');
+      box.innerHTML = '';
+      m1OrgsByTab[m1State.tab].forEach(o => {
+        const btn = document.createElement('button');
+        btn.className = 'action-btn' + (m1State.org === o.id ? ' active-pill' : '');
+        btn.textContent = o.label;
+        btn.addEventListener('click', () => {
+          m1State.org = o.id;
+          renderM1OrgButtons();
+          updateRightConcepts();
+        });
+        box.appendChild(btn);
+      });
+    }
+
+    document.getElementById('m1Speed').addEventListener('input', e => {
+      m1State.speed = Number(e.target.value);
+      document.getElementById('m1SpeedVal').textContent = `${m1State.speed.toFixed(1)}×`;
+    });
+
+    // ==================== KONTROL MODUL 2 ====================
+    document.querySelectorAll('#m2CellSelect .action-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#m2CellSelect .action-btn').forEach(b => b.classList.remove('active-pill'));
+        btn.classList.add('active-pill');
+        m2State.cellFocus = btn.dataset.cell;
+        updateRightConcepts();
+      });
+    });
+
+    document.querySelectorAll('#m2ClotSteps .action-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#m2ClotSteps .action-btn').forEach(b => b.classList.remove('active-pill'));
+        btn.classList.add('active-pill');
+        m2State.clotStep = Number(btn.dataset.step);
+      });
+    });
+
+    document.querySelectorAll('#m2ClotCond .action-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#m2ClotCond .action-btn').forEach(b => b.classList.remove('active-pill'));
+        btn.classList.add('active-pill');
+        m2State.clotCond = btn.dataset.cond;
+        updateRightConcepts();
+      });
+    });
+
+    // ==================== KONTROL MODUL 3 ====================
+    document.querySelectorAll('#m3VesselType .action-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#m3VesselType .action-btn').forEach(b => b.classList.remove('active-pill'));
+        btn.classList.add('active-pill');
+        m3State.vtype = btn.dataset.vtype;
+        document.getElementById('m3PlaqueGroup').style.display = m3State.vtype === 'artery' ? 'block' : 'none';
+        updateRightConcepts();
+      });
+    });
+
+    document.getElementById('m3Plaque').addEventListener('input', e => {
+      m3State.plaque = Number(e.target.value);
+      document.getElementById('m3PlaqueVal').textContent = m3State.plaque === 0 ? '0% (Normal)' : `${m3State.plaque}% Tersumbat`;
+      updateRightConcepts();
+    });
+
+    document.querySelectorAll('#m3SphincterBtns .action-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#m3SphincterBtns .action-btn').forEach(b => b.classList.remove('active-pill'));
+        btn.classList.add('active-pill');
+        m3State.sphincter = btn.dataset.sph;
+      });
+    });
+
+    document.querySelectorAll('#m3VeinPumpBtns .action-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#m3VeinPumpBtns .action-btn').forEach(b => b.classList.remove('active-pill'));
+        btn.classList.add('active-pill');
+        m3State.pump = btn.dataset.pump;
+      });
+    });
+
+    document.getElementById('m3SegSlider').addEventListener('input', e => {
+      m3State.seg = Number(e.target.value);
+    });
+
+    function updateM3MetricsOnly() {
+      const segs = ['Aorta', 'Arteri', 'Arteriol', 'Kapiler', 'Venula', 'Vena', 'Vena Kava'];
+      const u = m3State.seg / 100;
+      const segIdx = Math.min(segs.length - 1, Math.floor(u * segs.length));
+      document.getElementById('m3SegVal').textContent = segs[segIdx];
+      const sys = Math.round(u < 0.45 ? 120 - u * 160 : 35 * (1 - (u - 0.45) / 0.55));
+      const dia = Math.round(u < 0.45 ? 80 - u * 100 : 25 * (1 - (u - 0.45) / 0.55));
+      document.getElementById('m3BpMetric').textContent = `${Math.max(2, sys)}/${Math.max(0, dia)}`;
+      const areaVal = Math.round(4.5 + 4495 * Math.exp(-Math.pow((u - 0.5) / 0.14, 2)));
+      document.getElementById('m3AreaMetric').innerHTML = `${areaVal.toLocaleString('id-ID')} cm<sup>2</sup>`;
+      const velVal = (0.1 + 39.9 * (1 - Math.exp(-Math.pow((u - 0.5) / 0.16, 2)))).toFixed(1);
+      document.getElementById('m3VelMetric').textContent = `${velVal} cm/s`;
+    }
+
+    // ==================== KONTROL MODUL 4 ====================
+    const m4Meta = {
+      fish: { chambers: '1A + 1V', circuit: 'Tunggal', sep: 'Tidak Ada' },
+      amphibian: { chambers: '2A + 1V', circuit: 'Ganda', sep: 'Sebagian' },
+      reptile: { chambers: '2A + 2V (Parsial)', circuit: 'Ganda', sep: 'Parsial' },
+      croc: { chambers: '2A + 2V (Utuh)', circuit: 'Ganda', sep: 'Sempurna' },
+      mammal: { chambers: '2A + 2V (Utuh)', circuit: 'Ganda Penuh', sep: '100% Terpisah' }
+    };
+
+    function updateM4Metrics() {
+      const d = m4Meta[m4State.taxon];
+      document.getElementById('m4Chambers').textContent = d.chambers;
+      document.getElementById('m4Circuit').textContent = d.circuit;
+      document.getElementById('m4Sep').textContent = d.sep;
+    }
+
+    document.getElementById('m4Rate').addEventListener('input', e => {
+      m4State.rate = Number(e.target.value);
+      document.getElementById('m4RateVal').textContent = `${m4State.rate} bpm`;
+    });
+
+    // ==================== KONTROL MODUL 5 ====================
+    let audioCtx = null;
+    function playHeartSound(type) {
+      if (!m5State.audio) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'lub') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(68, now);
+          osc.frequency.exponentialRampToValueAtTime(36, now + 0.14);
+          gain.gain.setValueAtTime(0.35, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.start(now); osc.stop(now + 0.16);
+        } else if (type === 'dup') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(105, now);
+          osc.frequency.exponentialRampToValueAtTime(52, now + 0.09);
+          gain.gain.setValueAtTime(0.3, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+          osc.start(now); osc.stop(now + 0.11);
+        } else if (type === 'murmur') {
+          const bufferSize = Math.floor(audioCtx.sampleRate * 0.18);
+          const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * 0.25;
+          const noise = audioCtx.createBufferSource();
+          noise.buffer = buffer;
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = 420;
+          noise.connect(filter);
+          filter.connect(audioCtx.destination);
+          noise.start(now);
+        }
+      } catch (err) {}
+    }
+
+    function updateM5Metrics() {
+      const co = m5State.sv * m5State.hr;
+      document.getElementById('m5HrVal').textContent = `${m5State.hr} denyut/menit`;
+      document.getElementById('m5SvVal').textContent = `${m5State.sv} mL/denyut`;
+      document.getElementById('m5CoFormula').innerHTML =
+        `Curah Jantung (CO) = SV &times; HR = ${m5State.sv} mL &times; ${m5State.hr}/mnt = <strong>${co.toLocaleString('id-ID')} mL/mnt (${(co / 1000).toFixed(2)} L/mnt)</strong>`;
+    }
+
+    document.querySelectorAll('#m5Presets .action-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#m5Presets .action-btn').forEach(b => b.classList.remove('active-pill'));
+        btn.classList.add('active-pill');
+        m5State.preset = btn.dataset.pre;
+        if (m5State.preset === 'rest') { m5State.hr = 72; m5State.sv = 70; }
+        else if (m5State.preset === 'para') { m5State.hr = 52; m5State.sv = 68; }
+        else if (m5State.preset === 'symp') { m5State.hr = 145; m5State.sv = 110; }
+        else if (m5State.preset === 'murmur') { m5State.hr = 82; m5State.sv = 64; }
+        document.getElementById('m5Hr').value = m5State.hr;
+        document.getElementById('m5Sv').value = m5State.sv;
+        updateM5Metrics();
+      });
+    });
+
+    document.getElementById('m5Hr').addEventListener('input', e => { m5State.hr = Number(e.target.value); updateM5Metrics(); });
+    document.getElementById('m5Sv').addEventListener('input', e => { m5State.sv = Number(e.target.value); updateM5Metrics(); });
+    document.getElementById('m5AudioBtn').addEventListener('click', e => {
+      m5State.audio = !m5State.audio;
+      e.target.innerHTML = m5State.audio ? '&#128266; Stetoskop: AKTIF' : '&#128266; Stetoskop: MATI';
+    });
+    document.getElementById('m5LabelsBtn').addEventListener('click', e => {
+      m5State.showLabels = !m5State.showLabels;
+      e.target.innerHTML = m5State.showLabels ? '&#127991; Label: ON' : '&#127991; Label: OFF';
+    });
+
+    // ==================== KONTROL MODUL 6 ====================
+    document.querySelectorAll('#m6PathBtns .action-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#m6PathBtns .action-btn').forEach(b => b.classList.remove('active-pill'));
+        btn.classList.add('active-pill');
+        m6State.path = btn.dataset.path;
+      });
+    });
+
+    document.getElementById('m6ArtP').addEventListener('input', e => {
+      m6State.artP = Number(e.target.value);
+      document.getElementById('m6ArtPVal').textContent = `+${m6State.artP} mm Hg`;
+      const netFilt = (m6State.artP + 3) - 28;
+      document.getElementById('m6StarlingMath').innerHTML =
+        `Ujung Arteri: (${m6State.artP} + 3) &minus; 28 = <strong>+${netFilt} mm Hg (Filtrasi Neto)</strong><br/>` +
+        `Ujung Vena: (15 + 3) &minus; 28 = <strong>&minus;10 mm Hg (Absorpsi Neto)</strong>`;
+    });
+
+    document.querySelectorAll('#m6LymphCond .action-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#m6LymphCond .action-btn').forEach(b => b.classList.remove('active-pill'));
+        btn.classList.add('active-pill');
+        m6State.lcond = btn.dataset.lcond;
+        updateRightConcepts();
+      });
+    });
+
+    // ==================== ENGINE 3D TERPADU (SATU RENDERER PRESISI) ====================
+    const threeEngine = (() => {
+      if (typeof THREE === 'undefined') return null;
+      const wrap = document.getElementById('threeWrap');
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(44, 1.4, 0.1, 100);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      wrap.appendChild(renderer.domElement);
+      attachOrbitControls(wrap, camera, new THREE.Vector3(0, 0, 0), { theta: 0.25, phi: 1.38, radius: 7.4 });
+      setupStudioLights(scene);
+
+      const gMod1 = new THREE.Group();
+      const gMod2 = new THREE.Group();
+      const gMod3 = new THREE.Group();
+      const gMod4 = new THREE.Group();
+      const gMod5 = new THREE.Group();
+      const gMod6 = new THREE.Group();
+      scene.add(gMod1, gMod2, gMod3, gMod4, gMod5, gMod6);
+
+      // --- MODUL 1 OBJECTS ---
+      const hydraGrp = new THREE.Group();
+      const planariaGrp = new THREE.Group();
+      const molluskGrp = new THREE.Group();
+      const arthropodGrp = new THREE.Group();
+      const wormGrp = new THREE.Group();
+      gMod1.add(hydraGrp, planariaGrp, molluskGrp, arthropodGrp, wormGrp);
+
+      // Hydra
+      hydraGrp.add(
+        new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.56, 2.7, 28, 1, true), wetTissueMat(0xfbbf24, { transparent: true, opacity: 0.42, side: THREE.DoubleSide })),
+        new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 2.55, 24, 1, true), wetTissueMat(0xfb923c, { transparent: true, opacity: 0.55, side: THREE.DoubleSide }))
+      );
+      const hBase = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 0.22, 24), wetTissueMat(0xd97706));
+      hBase.position.y = -1.42;
+      hydraGrp.add(hBase);
+      const tentacles = [];
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2;
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(Math.cos(ang) * 0.35, 1.32, Math.sin(ang) * 0.35),
+          new THREE.Vector3(Math.cos(ang) * 0.95, 1.88, Math.sin(ang) * 0.95),
+          new THREE.Vector3(Math.cos(ang) * 1.45, 1.55, Math.sin(ang) * 1.45)
+        ]);
+        const tMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.065, 10, false), wetTissueMat(0xf59e0b));
+        hydraGrp.add(tMesh);
+        tentacles.push(tMesh);
+      }
+
+      // Planaria
+      const pBodyGeo = new THREE.SphereGeometry(1.45, 32, 24);
+      pBodyGeo.scale(0.68, 1.25, 0.14);
+      planariaGrp.add(
+        new THREE.Mesh(pBodyGeo, wetTissueMat(0x94a3b8, { transparent: true, opacity: 0.52 })),
+        new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.5, 14), wetTissueMat(0xc2410c))
+      );
+      for (let y = -0.9; y <= 0.9; y += 0.36) {
+        const br = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.25, 10), wetTissueMat(0xea580c));
+        br.rotation.z = Math.PI / 2; br.position.set(0, y, 0);
+        planariaGrp.add(br);
+      }
+
+      // Moluska
+      const mShellGeo = new THREE.SphereGeometry(1.75, 32, 24);
+      mShellGeo.scale(1.18, 0.85, 0.55);
+      const mHeart = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 18), wetTissueMat(0x8b5cf6));
+      mHeart.position.set(0.32, 0.72, 0);
+      const mGill = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.35, 0.45), wetTissueMat(0xf43f5e, { transparent: true, opacity: 0.75 }));
+      mGill.position.set(0.38, -0.58, 0);
+      molluskGrp.add(new THREE.Mesh(mShellGeo, wetTissueMat(0x93c5fd, { transparent: true, opacity: 0.28, side: THREE.DoubleSide })), mHeart, mGill);
+
+      // Belalang
+      const aBody = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.65, 4.4, 28, 1, true), wetTissueMat(0x86efac, { transparent: true, opacity: 0.28, side: THREE.DoubleSide }));
+      aBody.rotation.z = Math.PI / 2;
+      const aHeart = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 3.3, 16), wetTissueMat(0x8b5cf6));
+      aHeart.rotation.z = Math.PI / 2; aHeart.position.set(0.35, 0.36, 0);
+      const aTrachea = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 3.5, 12), wetTissueMat(0x38bdf8));
+      aTrachea.rotation.z = Math.PI / 2; aTrachea.position.set(-0.1, -0.05, 0.36);
+      arthropodGrp.add(aBody, aHeart, aTrachea);
+      for (let ox = -0.8; ox <= 1.4; ox += 0.55) {
+        const ostia = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+        ostia.position.set(ox, 0.26, 0.08);
+        arthropodGrp.add(ostia);
+      }
+
+      // Cacing Tanah (5 Pasang Lengkung Aorta Menyambung Utuh Dorsal-Ventral)
+      const wBody = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 5.1, 36, 1, true), wetTissueMat(0xfdba74, { transparent: true, opacity: 0.3, side: THREE.DoubleSide }));
+      wBody.rotation.z = Math.PI / 2;
+      wormGrp.add(wBody);
+      for (let s = -2.25; s <= 2.25; s += 0.28) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.016, 8, 32), wetTissueMat(0xc2410c, { transparent: true, opacity: 0.38 }));
+        ring.position.set(s, 0, 0); ring.rotation.y = Math.PI / 2;
+        wormGrp.add(ring);
+      }
+      const wGut = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 4.7, 20), wetTissueMat(0xd97706, { transparent: true, opacity: 0.72 }));
+      wGut.rotation.z = Math.PI / 2;
+      const wDorsal = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 4.5, 18), wetTissueMat(0xdc2626));
+      wDorsal.rotation.z = Math.PI / 2; wDorsal.position.set(0, 0.52, 0);
+      const wVentral = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 4.5, 18), wetTissueMat(0xb91c1c));
+      wVentral.rotation.z = Math.PI / 2; wVentral.position.set(0, -0.52, 0);
+      wormGrp.add(wGut, wDorsal, wVentral);
+
+      const wArches = [], wArchCurves = [], wSegCurves = [];
+      const junctionMat = wetTissueMat(0xef4444);
+      for (let i = 0; i < 5; i++) {
+        const xi = -1.75 + i * 0.36;
+        const pairMeshes = [];
+        [-1, 1].forEach(side => {
+          const curve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(xi, 0.52, 0),
+            new THREE.Vector3(xi, 0.38, side * 0.38),
+            new THREE.Vector3(xi, 0.0, side * 0.52),
+            new THREE.Vector3(xi, -0.38, side * 0.38),
+            new THREE.Vector3(xi, -0.52, 0)
+          ]);
+          const archMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.068, 12, false), wetTissueMat(0xef4444, { bumpMap: TextureFactory.muscleBump }));
+          wormGrp.add(archMesh);
+          pairMeshes.push(archMesh);
+          wArchCurves.push(curve);
+        });
+        const topJ = new THREE.Mesh(new THREE.SphereGeometry(0.105, 14, 14), junctionMat); topJ.position.set(xi, 0.52, 0);
+        const botJ = new THREE.Mesh(new THREE.SphereGeometry(0.105, 14, 14), junctionMat); botJ.position.set(xi, -0.52, 0);
+        wormGrp.add(topJ, botJ);
+        wArches.push(pairMeshes);
+      }
+      for (let j = 0; j < 4; j++) {
+        const xj = 0.55 + j * 0.44;
+        [-1, 1].forEach(side => {
+          const sCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(xj, -0.52, 0),
+            new THREE.Vector3(xj, 0.0, side * 0.48),
+            new THREE.Vector3(xj, 0.52, 0)
+          ]);
+          wormGrp.add(new THREE.Mesh(new THREE.TubeGeometry(sCurve, 16, 0.036, 10, false), wetTissueMat(0xf87171, { transparent: true, opacity: 0.82 })));
+          wSegCurves.push(sCurve);
+        });
+      }
+
+      const m1Particles = [];
+      for (let i = 0; i < 28; i++) {
+        const p = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 12), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        gMod1.add(p);
+        m1Particles.push(p);
+      }
+
+      // --- MODUL 2 OBJECTS ---
+      const cellsGroup = new THREE.Group();
+      const clotGroup = new THREE.Group();
+      gMod2.add(cellsGroup, clotGroup);
+
+      const tubeGrp = new THREE.Group();
+      tubeGrp.position.set(-3.15, 0, 0);
+      const glassTube = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 3.4, 24), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, roughness: 0.1, clearcoat: 1.0 }));
+      const plasmaLayer = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 1.8, 22), wetTissueMat(0xfef08a, { transparent: true, opacity: 0.85 })); plasmaLayer.position.y = 0.72;
+      const buffyLayer = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.12, 22), wetTissueMat(0xe0e7ff)); buffyLayer.position.y = -0.24;
+      const rbcLayer = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 1.38, 22), wetTissueMat(0xb91c1c)); rbcLayer.position.y = -0.99;
+      tubeGrp.add(glassTube, plasmaLayer, buffyLayer, rbcLayer);
+      cellsGroup.add(tubeGrp);
+
+      function makeRBCMesh() {
+        const geo = new THREE.SphereGeometry(0.65, 32, 24);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+          const r = Math.sqrt(x * x + z * z) / 0.65;
+          pos.setY(i, y * (0.24 + 0.62 * Math.sin(Math.min(1, r) * Math.PI)) * 0.44);
+        }
+        geo.computeVertexNormals();
+        return new THREE.Mesh(geo, wetTissueMat(0xdc2626, { roughness: 0.28, clearcoat: 0.7 }));
+      }
+
+      function makeWBCMesh(type) {
+        const g = new THREE.Group();
+        const radius = type === 'monocyte' ? 0.88 : type === 'lymphocyte' ? 0.68 : 0.76;
+        g.add(new THREE.Mesh(new THREE.SphereGeometry(radius, 28, 22), wetTissueMat(0xe0e7ff, { transparent: true, opacity: 0.56, clearcoat: 0.85 })));
+        const nucMat = wetTissueMat(0x3730a3, { roughness: 0.35 });
+        if (type === 'lymphocyte') {
+          g.add(new THREE.Mesh(new THREE.SphereGeometry(radius * 0.72, 20, 18), nucMat));
+        } else if (type === 'monocyte') {
+          g.add(new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.19, 14, 24, Math.PI * 1.28), nucMat));
+        } else {
+          const lobes = type === 'neutrophil' ? 4 : 2;
+          for (let i = 0; i < lobes; i++) {
+            const ang = (i / lobes) * Math.PI * 2;
+            const lobe = new THREE.Mesh(new THREE.SphereGeometry(0.23, 16, 16), nucMat);
+            lobe.position.set(Math.cos(ang) * 0.27, Math.sin(ang) * 0.21, 0);
+            g.add(lobe);
+          }
+          const granColor = type === 'eosinophil' ? 0xf43f5e : type === 'basophil' ? 0x1e1b4b : 0xc084fc;
+          const granMat = wetTissueMat(granColor);
+          for (let k = 0; k < 24; k++) {
+            const gr = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), granMat);
+            const phi = Math.acos(2 * ((k * 0.618) % 1) - 1);
+            const th = k * 2.399;
+            gr.position.set(0.5 * Math.sin(phi) * Math.cos(th), 0.5 * Math.sin(phi) * Math.sin(th), 0.5 * Math.cos(phi));
+            g.add(gr);
+          }
+        }
+        return g;
+      }
+
+      const cellObjs = {};
+      const cellPlacements = [
+        { key: 'rbc', pos: new THREE.Vector3(-1.35, 1.0, 0.35), label: 'Eritrosit (7–8 μm)', color: '#f87171' },
+        { key: 'neutrophil', pos: new THREE.Vector3(0.45, 1.38, -0.25), label: 'Neutrofil (10–14 μm)', color: '#a5b4fc' },
+        { key: 'eosinophil', pos: new THREE.Vector3(2.3, 0.95, 0.3), label: 'Eosinofil (10–14 μm)', color: '#fda4af' },
+        { key: 'basophil', pos: new THREE.Vector3(-1.3, -1.1, -0.2), label: 'Basofil (10–14 μm)', color: '#93c5fd' },
+        { key: 'lymphocyte', pos: new THREE.Vector3(0.45, -1.35, 0.45), label: 'Limfosit (8–10 μm)', color: '#c4b5fd' },
+        { key: 'monocyte', pos: new THREE.Vector3(2.25, -1.0, -0.3), label: 'Monosit (15–20 μm)', color: '#67e8f9' },
+        { key: 'platelet', pos: new THREE.Vector3(0.45, 0.05, 1.05), label: 'Trombosit (1–2 μm)', color: '#fde047' }
+      ];
+
+      cellPlacements.forEach(p => {
+        let mesh;
+        if (p.key === 'rbc') mesh = makeRBCMesh();
+        else if (p.key === 'platelet') {
+          mesh = new THREE.Group();
+          const pMat = wetTissueMat(0xfacc15);
+          for (let i = 0; i < 5; i++) {
+            const frag = new THREE.Mesh(new THREE.DodecahedronGeometry(0.15, 1), pMat);
+            frag.position.set((i - 2) * 0.21, Math.sin(i * 1.7) * 0.14, Math.cos(i) * 0.14);
+            mesh.add(frag);
+          }
+        } else mesh = makeWBCMesh(p.key);
+        mesh.position.copy(p.pos);
+        cellsGroup.add(mesh);
+        cellObjs[p.key] = { mesh, basePos: p.pos.clone(), label: p.label, color: p.color };
+      });
+
+      const vesselGeo = new THREE.CylinderGeometry(1.5, 1.5, 5.6, 32, 1, true);
+      vesselGeo.rotateZ(Math.PI / 2);
+      clotGroup.add(new THREE.Mesh(vesselGeo, wetTissueMat(0xfca5a5, { transparent: true, opacity: 0.32, side: THREE.DoubleSide })));
+
+      const clotRBCs = [], fibrinThreads = [];
+      for (let i = 0; i < 16; i++) {
+        const r = makeRBCMesh();
+        r.scale.setScalar(0.55);
+        r.position.set((Math.random() - 0.5) * 4.5, (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 1.3);
+        clotGroup.add(r);
+        clotRBCs.push(r);
+      }
+      const fibMat = wetTissueMat(0x38bdf8, { emissive: 0x0284c7, emissiveIntensity: 0.45 });
+      for (let i = 0; i < 22; i++) {
+        const fMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.2, 8), fibMat);
+        fMesh.position.set((Math.random() - 0.5) * 1.6, -0.7 + (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 1.1);
+        fMesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+        clotGroup.add(fMesh);
+        fibrinThreads.push(fMesh);
+      }
+      clotGroup.remove(...clotGroup.children);
+
+      // Model 3D Pembuluh Terluka Hiper-Realistik untuk 4 Tahap Hemostasis
+      const clotVesselSegs = [];
+      const clotSmoothBands = [];
+      const nSegs = 28;
+      const segLen = 5.6 / nSegs;
+      const wallMat = wetTissueMat(0xf87171, { transparent: true, opacity: 0.36, side: THREE.DoubleSide, bumpMap: TextureFactory.muscleBump });
+      const muscleBandMat = wetTissueMat(0xe11d48, { transparent: true, opacity: 0.48, bumpMap: TextureFactory.muscleBump });
+
+      for (let i = 0; i < nSegs; i++) {
+        const xPos = -2.8 + (i + 0.5) * segLen;
+        const isWoundGap = Math.abs(xPos) < 0.52;
+        const arcLen = isWoundGap ? Math.PI * 1.66 : Math.PI * 2;
+        const thetaStart = isWoundGap ? (Math.PI * 0.5 + Math.PI * 0.17) : 0;
+
+        const cGeo = new THREE.CylinderGeometry(1.42, 1.42, segLen * 1.03, 32, 1, true, thetaStart, arcLen);
+        cGeo.rotateZ(Math.PI / 2);
+        const segMesh = new THREE.Mesh(cGeo, wallMat);
+        segMesh.position.x = xPos;
+        clotGroup.add(segMesh);
+        clotVesselSegs.push({ mesh: segMesh, baseX: xPos });
+
+        if (i % 2 === 0) {
+          const mGeo = new THREE.CylinderGeometry(1.49, 1.49, segLen * 0.85, 28, 1, true, thetaStart, arcLen);
+          mGeo.rotateZ(Math.PI / 2);
+          const mMesh = new THREE.Mesh(mGeo, muscleBandMat);
+          mMesh.position.x = xPos;
+          clotGroup.add(mMesh);
+          clotSmoothBands.push({ mesh: mMesh, baseX: xPos });
+        }
+      }
+
+      // Tepi robekan endotelium & serabut kolagen terekspos di bibir luka
+      const woundRim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.52, 0.065, 14, 28),
+        wetTissueMat(0xbe123c, { roughness: 0.45 })
+      );
+      woundRim.rotation.x = Math.PI / 2;
+      woundRim.position.set(0, -1.36, 0);
+      clotGroup.add(woundRim);
+
+      const collagenFibers = [];
+      const colMat = wetTissueMat(0xfef3c7, { emissive: 0xd97706, emissiveIntensity: 0.25 });
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * Math.PI * 2;
+        const f = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.015, 0.48, 8), colMat);
+        f.position.set(Math.cos(ang) * 0.42, -1.34, Math.sin(ang) * 0.42);
+        f.rotation.z = Math.cos(ang) * 0.85;
+        f.rotation.x = -Math.sin(ang) * 0.85;
+        clotGroup.add(f);
+        collagenFibers.push({ mesh: f, ang });
+      }
+
+      // Keping trombosit (aktif berkumpul & membentuk sumbat di tahap 3-4)
+      const clotPlatelets = [];
+      const pltMat = wetTissueMat(0xfacc15, { emissive: 0xca8a04, emissiveIntensity: 0.25, roughness: 0.3 });
+      for (let i = 0; i < 26; i++) {
+        const pGeo = new THREE.DodecahedronGeometry(0.145, 1);
+        pGeo.scale(1.25, 0.65, 1.15);
+        const pMesh = new THREE.Mesh(pGeo, pltMat);
+        const layer = Math.floor(i / 9);
+        const a = (i * 2.399);
+        const rad = (0.12 + (i % 5) * 0.085) * (1 - layer * 0.15);
+        pMesh.userData = {
+          plugPos: new THREE.Vector3(Math.cos(a) * rad, -1.36 + layer * 0.13, Math.sin(a) * rad),
+          flowOffset: i / 26,
+          laneY: -0.6 + (i % 5) * 0.32,
+          laneZ: ((i % 3) - 1) * 0.42
+        };
+        clotGroup.add(pMesh);
+        clotPlatelets.push(pMesh);
+      }
+
+      // Eritrosit lumen & eritrosit yang bocor keluar melalui celah luka
+      const clotFlowRBCs = [];
+      for (let i = 0; i < 14; i++) {
+        const r = makeRBCMesh();
+        r.scale.setScalar(0.52);
+        r.userData = {
+          offset: i / 14,
+          yBase: ((i % 5) - 2) * 0.34,
+          zBase: (((i * 3) % 5) - 2) * 0.32,
+          trappedPos: new THREE.Vector3(((i % 3) - 1) * 0.24, -1.04 + Math.floor(i / 3) * 0.14, ((i % 2) - 0.5) * 0.28)
+        };
+        clotGroup.add(r);
+        clotFlowRBCs.push(r);
+      }
+
+      const clotLeakRBCs = [];
+      for (let i = 0; i < 12; i++) {
+        const r = makeRBCMesh();
+        r.scale.setScalar(0.46);
+        r.userData = {
+          phase: i / 12,
+          spreadX: ((i % 5) - 2) * 0.22,
+          spreadZ: (((i * 2) % 5) - 2) * 0.22
+        };
+        clotGroup.add(r);
+        clotLeakRBCs.push(r);
+      }
+
+      const clotLeakPlasma = [];
+      const leakPlasmaMat = new THREE.MeshBasicMaterial({ color: 0xf87171, transparent: true, opacity: 0.78 });
+      for (let i = 0; i < 18; i++) {
+        const d = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), leakPlasmaMat);
+        d.userData = {
+          phase: i / 18,
+          spreadX: Math.cos(i * 1.7) * 0.42,
+          spreadZ: Math.sin(i * 1.7) * 0.42
+        };
+        clotGroup.add(d);
+        clotLeakPlasma.push(d);
+      }
+
+      // Anyaman jaring fibrin 3D di atas sumbat trombosit
+      const clotFibrinMeshes = [];
+      const clotFibMat = wetTissueMat(0x38bdf8, { emissive: 0x0284c7, emissiveIntensity: 0.55 });
+      for (let i = 0; i < 24; i++) {
+        const isCross = i >= 12;
+        const idx = i % 12;
+        const offset = ((idx / 11) - 0.5) * 1.15;
+        const curve = new THREE.CatmullRomCurve3(
+          isCross
+            ? [
+                new THREE.Vector3(-0.62, -1.32, offset * 0.85),
+                new THREE.Vector3(0, -0.88 - Math.abs(offset) * 0.18, offset * 0.85),
+                new THREE.Vector3(0.62, -1.32, offset * 0.85)
+              ]
+            : [
+                new THREE.Vector3(offset, -1.32, -0.58),
+                new THREE.Vector3(offset, -0.88 - Math.abs(offset) * 0.18, 0),
+                new THREE.Vector3(offset, -1.32, 0.58)
+              ]
+        );
+        const fMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.022, 8, false), clotFibMat);
+        clotGroup.add(fMesh);
+        clotFibrinMeshes.push(fMesh);
+      }
+
+      // --- MODUL 3 OBJECTS ---
+      const wallsGrp = new THREE.Group();
+      const capGrp = new THREE.Group();
+      const profGrp = new THREE.Group();
+      gMod3.add(wallsGrp, capGrp, profGrp);
+
+      function makeTubeLayer(rOut, rIn, len, color, bump) {
+        const shape = new THREE.Shape();
+        shape.absarc(0, 0, rOut, 0, Math.PI * 2, false);
+        const hole = new THREE.Path();
+        hole.absarc(0, 0, rIn, 0, Math.PI * 2, true);
+        shape.holes.push(hole);
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: len, bevelEnabled: false, curveSegments: 36 });
+        geo.translate(0, 0, -len / 2);
+        return new THREE.Mesh(geo, wetTissueMat(color, { bumpMap: bump }));
+      }
+      const outerCoat = makeTubeLayer(1.68, 1.4, 3.6, 0xfde68a, TextureFactory.organicBump);
+      const smoothMuscle = makeTubeLayer(1.4, 0.96, 3.8, 0xf87171, TextureFactory.muscleBump);
+      const endothelium = makeTubeLayer(0.96, 0.85, 4.0, 0xfecdd3, TextureFactory.organicBump);
+      wallsGrp.add(outerCoat, smoothMuscle, endothelium);
+
+      const plaqueGeo = new THREE.SphereGeometry(0.84, 24, 18);
+      plaqueGeo.scale(1.1, 0.65, 2.15);
+      const plaqueMat = wetTissueMat(0xfacc15, { roughness: 0.45 });
+      if (TextureFactory.plaqueTex) plaqueMat.map = TextureFactory.plaqueTex;
+      const plaqueMesh = new THREE.Mesh(plaqueGeo, plaqueMat);
+      plaqueMesh.position.set(0, -0.78, 0);
+      wallsGrp.add(plaqueMesh);
+
+      const valve1 = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.72, 18, 1, true), wetTissueMat(0x93c5fd, { side: THREE.DoubleSide }));
+      valve1.position.set(0, 0.35, 0.4); valve1.rotation.x = Math.PI * 0.35;
+      const valve2 = valve1.clone();
+      valve2.position.set(0, -0.35, 0.4); valve2.rotation.x = -Math.PI * 0.35;
+      wallsGrp.add(valve1, valve2);
+
+      const m3Rbcs = [];
+      const rbcGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.08, 18);
+      rbcGeo.rotateZ(Math.PI / 2);
+      for (let i = 0; i < 16; i++) {
+        const m = new THREE.Mesh(rbcGeo, wetTissueMat(0xdc2626));
+        m.position.set((Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 3.8);
+        wallsGrp.add(m);
+        m3Rbcs.push(m);
+      }
+
+      const metarteriole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 4.2, 18), wetTissueMat(0xdc2626));
+      metarteriole.rotation.z = Math.PI / 2; metarteriole.position.set(-1.1, 0, 0);
+      const capLoop = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.09, 14, 30, Math.PI), wetTissueMat(0xef4444));
+      capLoop.position.set(-1.1, 0, 0);
+      const sphincterRing = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.06, 12, 20), wetTissueMat(0xfacc15));
+      sphincterRing.position.set(-2.05, 0.15, 0); sphincterRing.rotation.x = Math.PI / 2;
+      const veinTube = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 3.2, 20), wetTissueMat(0x3b82f6, { transparent: true, opacity: 0.72 }));
+      veinTube.position.set(1.65, 0, 0);
+      const muscleL = new THREE.Mesh(new THREE.SphereGeometry(0.45, 20, 18), wetTissueMat(0xf87171, { bumpMap: TextureFactory.muscleBump }));
+      muscleL.scale.set(0.65, 2.4, 0.65); muscleL.position.set(1.12, 0, 0);
+      const muscleR = muscleL.clone(); muscleR.position.set(2.18, 0, 0);
+      capGrp.add(metarteriole, capLoop, sphincterRing, veinTube, muscleL, muscleR);
+
+      for (let i = 0; i < 7; i++) {
+        const u = (i + 0.5) / 7;
+        const pH = (u < 0.35 ? 0.88 - u * 0.65 : u < 0.55 ? 0.65 - (u - 0.35) * 2.2 : 0.21) * 2.4;
+        const aH = (0.08 + 0.85 * Math.exp(-Math.pow((u - 0.5) / 0.14, 2))) * 2.4;
+        const vH = (0.78 - 0.68 * Math.exp(-Math.pow((u - 0.5) / 0.17, 2)) - u * 0.2) * 2.4;
+        const x = (i - 3) * 0.85;
+        const bP = new THREE.Mesh(new THREE.BoxGeometry(0.22, pH, 0.25), wetTissueMat(0xdc2626)); bP.position.set(x, pH / 2 - 1.1, -0.55);
+        const bA = new THREE.Mesh(new THREE.BoxGeometry(0.22, aH, 0.25), wetTissueMat(0x0284c7)); bA.position.set(x, aH / 2 - 1.1, 0);
+        const bV = new THREE.Mesh(new THREE.BoxGeometry(0.22, vH, 0.25), wetTissueMat(0x10b981)); bV.position.set(x, vH / 2 - 1.1, 0.55);
+        profGrp.add(bP, bA, bV);
+      }
+      const cursorPlane = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.7, 1.8), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.45 }));
+      profGrp.add(cursorPlane);
+
+      // --- MODUL 4 OBJECTS ---
+      function chamberMesh(r, col) {
+        return new THREE.Mesh(new THREE.SphereGeometry(r, 28, 22), wetTissueMat(col, { transparent: true, opacity: 0.72, bumpMap: TextureFactory.muscleBump }));
+      }
+      const m4Ra = chamberMesh(0.72, 0x2563eb);
+      const m4La = chamberMesh(0.72, 0xdc2626);
+      const m4Rv = chamberMesh(0.95, 0x2563eb);
+      const m4Lv = chamberMesh(0.95, 0xdc2626);
+      const m4Septum = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.85, 1.15), wetTissueMat(0xfca5a5, { bumpMap: TextureFactory.muscleBump }));
+      gMod4.add(m4Ra, m4La, m4Rv, m4Lv, m4Septum);
+      const m4Dots = [];
+      for (let i = 0; i < 22; i++) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        gMod4.add(m);
+        m4Dots.push(m);
+      }
+
+      // --- MODUL 5 OBJECTS ---
+      function makeHeartChamber(rx, ry, rz, col) {
+        const geo = new THREE.SphereGeometry(1, 32, 24);
+        geo.scale(rx, ry, rz);
+        return new THREE.Mesh(geo, wetTissueMat(col, { transparent: true, opacity: 0.65, bumpMap: TextureFactory.muscleBump }));
+      }
+      const m5Ra = makeHeartChamber(0.75, 0.68, 0.68, 0x2563eb); m5Ra.position.set(-0.88, 0.68, 0);
+      const m5La = makeHeartChamber(0.72, 0.65, 0.65, 0xdc2626); m5La.position.set(0.88, 0.68, 0);
+      const m5Rv = makeHeartChamber(0.82, 1.15, 0.78, 0x1d4ed8); m5Rv.position.set(-0.62, -0.68, 0.05); m5Rv.rotation.z = 0.22;
+      const m5Lv = makeHeartChamber(0.86, 1.25, 0.82, 0xb91c1c); m5Lv.position.set(0.62, -0.72, 0.05); m5Lv.rotation.z = -0.22;
+      const m5Septum = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.38, 0.98), wetTissueMat(0xfca5a5, { bumpMap: TextureFactory.muscleBump })); m5Septum.position.set(0, -0.22, 0.05);
+      const svc = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.1, 18), wetTissueMat(0x3b82f6)); svc.position.set(-0.98, 1.65, -0.1);
+      const pulmTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.35, 18), wetTissueMat(0x60a5fa)); pulmTrunk.position.set(-0.22, 1.35, 0.25); pulmTrunk.rotation.z = -0.35;
+      const aorta = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.24, 16, 28, Math.PI * 1.15), wetTissueMat(0xef4444)); aorta.position.set(0.32, 1.35, -0.05);
+
+      function makeValve(col) { return new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.06, 16), wetTissueMat(col)); }
+      const tricuspid = makeValve(0xfef08a); tricuspid.position.set(-0.74, 0.06, 0.05);
+      const mitral = makeValve(0xfef08a); mitral.position.set(0.74, 0.06, 0.05);
+      const pulmValve = makeValve(0x93c5fd); pulmValve.position.set(-0.35, 0.65, 0.25);
+      const aorticValve = makeValve(0xfca5a5); aorticValve.position.set(0.32, 0.65, 0.15);
+
+      const chordL = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.72, 8), wetTissueMat(0xf8fafc)); chordL.position.set(0.76, -0.35, 0.08);
+      const chordR = chordL.clone(); chordR.position.set(-0.76, -0.35, 0.08);
+      const papL = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.35, 12), wetTissueMat(0xfca5a5)); papL.position.set(0.76, -0.82, 0.08);
+      const papR = papL.clone(); papR.position.set(-0.76, -0.82, 0.08);
+
+      const saNode = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), new THREE.MeshBasicMaterial({ color: 0xfacc15 })); saNode.position.set(-1.32, 1.05, 0.35);
+      const avNode = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 12), new THREE.MeshBasicMaterial({ color: 0xfacc15 })); avNode.position.set(-0.22, 0.12, 0.42);
+      const purkinjeL = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), new THREE.MeshBasicMaterial({ color: 0xfacc15 })); purkinjeL.position.set(1.15, -0.95, 0.45);
+      const purkinjeR = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), new THREE.MeshBasicMaterial({ color: 0xfacc15 })); purkinjeR.position.set(-1.05, -0.95, 0.45);
+
+      gMod5.add(m5Ra, m5La, m5Rv, m5Lv, m5Septum, svc, pulmTrunk, aorta, tricuspid, mitral, pulmValve, aorticValve, chordL, chordR, papL, papR, saNode, avNode, purkinjeL, purkinjeR);
+      const blueBlood = [], redBlood = [];
+      for (let i = 0; i < 14; i++) {
+        const b = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        const r = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfca5a5 }));
+        gMod5.add(b, r);
+        blueBlood.push(b); redBlood.push(r);
+      }
+
+      // --- MODUL 6 OBJECTS ---
+      const doubleGrp = new THREE.Group();
+      const starGrp = new THREE.Group();
+      gMod6.add(doubleGrp, starGrp);
+
+      const lungs = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.55, 0.7), wetTissueMat(0xfda4af, { transparent: true, opacity: 0.78 })); lungs.position.set(0, 1.85, 0);
+      const m6Heart = new THREE.Mesh(new THREE.SphereGeometry(0.62, 24, 20), wetTissueMat(0x7c3aed, { bumpMap: TextureFactory.muscleBump })); m6Heart.position.set(0, 0.35, 0);
+      const liver = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.55, 0.65), wetTissueMat(0xd97706)); liver.position.set(-1.35, -0.75, 0.2);
+      const gut = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.52, 0.65), wetTissueMat(0xf59e0b)); gut.position.set(-1.35, -1.85, 0.2);
+      const bodyCap = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.58, 0.65), wetTissueMat(0x6366f1)); bodyCap.position.set(1.45, -1.35, -0.1);
+      doubleGrp.add(lungs, m6Heart, liver, gut, bodyCap);
+
+      function tubeBetween(p1, p2, col) {
+        return new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(p1, p2), 8, 0.08, 10, false), wetTissueMat(col));
+      }
+      const pArt = tubeBetween(new THREE.Vector3(-0.35, 0.65, 0), new THREE.Vector3(-0.75, 1.85, 0), 0x3b82f6);
+      const pVein = tubeBetween(new THREE.Vector3(0.75, 1.85, 0), new THREE.Vector3(0.35, 0.65, 0), 0xef4444);
+      const m6Aorta = tubeBetween(new THREE.Vector3(0.45, 0.25, 0), new THREE.Vector3(1.65, -1.35, -0.1), 0xef4444);
+      const venaCava = tubeBetween(new THREE.Vector3(1.25, -1.35, -0.1), new THREE.Vector3(-0.35, 0.15, 0), 0x3b82f6);
+      const portalVein = tubeBetween(new THREE.Vector3(-1.35, -1.6, 0.2), new THREE.Vector3(-1.35, -1.0, 0.2), 0x8b5cf6);
+      const hepaticVein = tubeBetween(new THREE.Vector3(-1.35, -0.48, 0.2), new THREE.Vector3(-0.4, 0.2, 0), 0x3b82f6);
+      doubleGrp.add(pArt, pVein, m6Aorta, venaCava, portalVein, hepaticVein);
+
+      const flowDots = [];
+      for (let i = 0; i < 18; i++) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+        doubleGrp.add(m);
+        flowDots.push(m);
+      }
+
+      const capGeo = new THREE.CylinderGeometry(0.36, 0.36, 5.2, 24);
+      capGeo.rotateZ(Math.PI / 2);
+      const capVessel = new THREE.Mesh(capGeo, wetTissueMat(0x8b5cf6, { transparent: true, opacity: 0.62 })); capVessel.position.set(0, 0.45, 0);
+      const lymphVessel = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 3.6, 20), wetTissueMat(0x10b981, { transparent: true, opacity: 0.78 }));
+      lymphVessel.rotation.z = Math.PI / 2; lymphVessel.position.set(0.7, -1.05, 0);
+      const lymphCapTip = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 16), wetTissueMat(0x059669)); lymphCapTip.position.set(-1.1, -1.05, 0);
+      starGrp.add(capVessel, lymphVessel, lymphCapTip);
+
+      const tissueCells = [], fluidDrops = [];
+      for (let i = 0; i < 8; i++) {
+        const c = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 16), wetTissueMat(0xfdba74, { transparent: true, opacity: 0.68 }));
+        c.position.set(-2.1 + i * 0.62, -0.25 + (i % 2) * 0.22, (i % 3 - 1) * 0.45);
+        starGrp.add(c);
+        tissueCells.push(c);
+      }
+      for (let i = 0; i < 16; i++) {
+        const d = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        starGrp.add(d);
+        fluidDrops.push(d);
+      }
+
+      return {
+        wrap, scene, camera, renderer,
+        gMod1, gMod2, gMod3, gMod4, gMod5, gMod6,
+        hydraGrp, planariaGrp, molluskGrp, arthropodGrp, wormGrp, tentacles, mHeart, aHeart, wArches, wArchCurves, wSegCurves, m1Particles,
+        cellsGroup, clotGroup, tubeGrp, cellObjs, cellPlacements, clotVesselSegs, clotSmoothBands, woundRim, collagenFibers, clotPlatelets, clotFlowRBCs, clotLeakRBCs, clotLeakPlasma, clotFibrinMeshes,
+        wallsGrp, capGrp, profGrp, outerCoat, smoothMuscle, plaqueMesh, valve1, valve2, m3Rbcs, capLoop, sphincterRing, muscleL, muscleR, cursorPlane,
+        m4Ra, m4La, m4Rv, m4Lv, m4Septum, m4Dots,
+        m5Ra, m5La, m5Rv, m5Lv, tricuspid, mitral, pulmValve, aorticValve, saNode, avNode, purkinjeL, purkinjeR, blueBlood, redBlood,
+        doubleGrp, starGrp, lungs, m6Heart, liver, gut, bodyCap, pArt, pVein, m6Aorta, venaCava, portalVein, hepaticVein, flowDots, tissueCells, fluidDrops
+      };
+    })();
+
+    // ==================== RENDERER 3D & 2D TIAP MODUL ====================
+    function renderAll(t) {
+      const overlay = document.getElementById('labelOverlay');
+      const svg = document.getElementById('labelSvg');
+      const hudTitle = document.getElementById('hudTitle');
+      const is3D = appState.dim === '3d' && threeEngine;
+
+      if (is3D) {
+        syncThreeSize(threeEngine);
+        threeEngine.gMod1.visible = appState.mod === 'mod1';
+        threeEngine.gMod2.visible = appState.mod === 'mod2';
+        threeEngine.gMod3.visible = appState.mod === 'mod3';
+        threeEngine.gMod4.visible = appState.mod === 'mod4';
+        threeEngine.gMod5.visible = appState.mod === 'mod5';
+        threeEngine.gMod6.visible = appState.mod === 'mod6';
+      }
+
+      // --- MODUL 1 ---
+      if (appState.mod === 'mod1') {
+        const sp = t * m1State.speed;
+        if (is3D) {
+          threeEngine.hydraGrp.visible = m1State.org === 'hydra';
+          threeEngine.planariaGrp.visible = m1State.org === 'planaria';
+          threeEngine.molluskGrp.visible = m1State.org === 'mollusk';
+          threeEngine.arthropodGrp.visible = m1State.org === 'arthropod';
+          threeEngine.wormGrp.visible = m1State.org === 'earthworm';
+
+          threeEngine.m1Particles.forEach((p, i) => {
+            const u = (sp * 0.42 + i / threeEngine.m1Particles.length) % 1;
+            if (m1State.org === 'hydra') {
+              p.position.set(Math.sin(i * 1.9) * 0.24, -1.2 + u * 2.5, Math.cos(i * 1.4) * 0.24);
+              p.material.color.setHex(i % 2 === 0 ? 0xfbbf24 : 0x38bdf8);
+            } else if (m1State.org === 'planaria') {
+              p.position.set((i % 3 - 1) * 0.32, -1.4 + u * 2.8, 0.14);
+              p.material.color.setHex(i % 3 === 0 ? 0x34d399 : 0xfbbf24);
+            } else if (m1State.org === 'mollusk') {
+              const ang = u * Math.PI * 2;
+              p.position.set(Math.cos(ang) * 1.38, Math.sin(ang) * 0.85, Math.sin(i) * 0.35);
+              p.material.color.setHex(0x60a5fa);
+            } else if (m1State.org === 'arthropod') {
+              if (i < 18) { p.position.set(1.6 - u * 3.2, i % 2 === 0 ? 0.36 : -0.32, Math.sin(i) * 0.2); p.material.color.setHex(0xc084fc); }
+              else { p.position.set(1.6 - u * 3.2, -0.05, 0.36); p.material.color.setHex(0x38bdf8); }
+            } else {
+              if (i < 8) p.position.set(2.1 - u * 4.2, 0.52, 0);
+              else if (i < 18) p.position.copy(threeEngine.wArchCurves[(i - 8) % threeEngine.wArchCurves.length].getPointAt(u));
+              else if (i < 24) p.position.set(-2.1 + u * 4.2, -0.52, 0);
+              else p.position.copy(threeEngine.wSegCurves[(i - 24) % threeEngine.wSegCurves.length].getPointAt(u));
+              p.material.color.setHex(0xfef08a);
+            }
+          });
+
+          let labels = [];
+          if (m1State.org === 'hydra') {
+            hudTitle.textContent = 'Tanpa Sistem Sirkulasi 3D — Hydra (Cnidaria)';
+            threeEngine.tentacles.forEach((tn, idx) => { tn.rotation.z = Math.sin(sp * 2.5 + idx) * 0.08; });
+            labels = [
+              { pos: new THREE.Vector3(0, 1.48, 0), text: 'Mulut / Lubang Tunggal', ox: -95, oy: -25, color: '#fbbf24' },
+              { pos: new THREE.Vector3(0, 0, 0), text: 'Rongga Gastrovaskular', ox: 98, oy: -12, color: '#fb923c' },
+              { pos: new THREE.Vector3(0.6, -0.8, 0), text: 'Dinding 2 Lapis Sel', ox: 95, oy: 35, color: '#38bdf8' }
+            ];
+          } else if (m1State.org === 'planaria') {
+            hudTitle.textContent = 'Tanpa Sistem Sirkulasi 3D — Planaria';
+            labels = [
+              { pos: new THREE.Vector3(0, 0.55, 0.1), text: 'Rongga Gastrovaskular Bercabang', ox: -95, oy: -25, color: '#fbbf24' },
+              { pos: new THREE.Vector3(0.88, -0.6, 0), text: 'Tubuh Pipih (Difusi Kulit)', ox: 95, oy: 35, color: '#34d399' }
+            ];
+          } else if (m1State.org === 'mollusk') {
+            hudTitle.textContent = 'Sirkulasi Terbuka 3D — Moluska (Hemosianin Biru)';
+            threeEngine.mHeart.scale.setScalar(1 + Math.sin(sp * 5) * 0.14);
+            labels = [
+              { pos: new THREE.Vector3(0.32, 0.72, 0), text: 'Jantung (2A + 1V)', ox: 90, oy: -35, color: '#c084fc' },
+              { pos: new THREE.Vector3(-1.15, 0, 0), text: 'Sinus Hemosol (Hemosianin)', ox: -95, oy: 12, color: '#60a5fa' },
+              { pos: new THREE.Vector3(0.38, -0.58, 0), text: 'Insang (Pertukaran Gas)', ox: 90, oy: 40, color: '#f87171' }
+            ];
+          } else if (m1State.org === 'arthropod') {
+            hudTitle.textContent = 'Sirkulasi Terbuka 3D — Belalang (Hemolimfa + Trakea)';
+            threeEngine.aHeart.scale.set(1, 1 + Math.sin(sp * 6) * 0.16, 1 + Math.sin(sp * 6) * 0.16);
+            labels = [
+              { pos: new THREE.Vector3(0.35, 0.36, 0), text: 'Jantung Tubular Dorsal + Ostia', ox: 0, oy: -48, color: '#c084fc' },
+              { pos: new THREE.Vector3(-0.3, -0.05, 0.36), text: 'Sistem Trakea (Jalur O2)', ox: -90, oy: 42, color: '#38bdf8' },
+              { pos: new THREE.Vector3(0.8, -0.35, 0), text: 'Hemosol (Nutrien & Hormon)', ox: 90, oy: 42, color: '#4ade80' }
+            ];
+          } else {
+            hudTitle.textContent = 'Sirkulasi Tertutup 3D — Cacing Tanah (5 Pasang Lengkung Aorta)';
+            threeEngine.wArches.forEach((pair, idx) => {
+              const wave = 1 + Math.sin(sp * 6.5 - idx * 0.55) * 0.18;
+              pair.forEach(mesh => mesh.scale.set(wave, 1, wave));
+            });
+            labels = [
+              { pos: new THREE.Vector3(-1.05, 0.18, 0.46), text: '5 Pasang Lengkung Aorta', ox: -95, oy: -44, color: '#f87171' },
+              { pos: new THREE.Vector3(1.15, 0.52, 0), text: 'Pembuluh Dorsal', ox: 88, oy: -38, color: '#f87171' },
+              { pos: new THREE.Vector3(0.28, 0.0, 0), text: 'Saluran Pencernaan', ox: 98, oy: 6, color: '#fbbf24' },
+              { pos: new THREE.Vector3(-0.4, -0.52, 0), text: 'Pembuluh Ventral (Hb Terlarut)', ox: -75, oy: 48, color: '#fca5a5' }
+            ];
+          }
+          render3DLabels(labels, threeEngine.camera, overlay, svg, true);
+          threeEngine.renderer.render(threeEngine.scene, threeEngine.camera);
+        } else {
+          render3DLabels([], null, overlay, svg, false);
+          const { w, h, ctx } = fitCanvas(document.getElementById('canvas2D'));
+          ctx.clearRect(0, 0, w, h);
+          const cx = w * 0.5, cy = h * 0.55;
+
+          if (m1State.org === 'hydra') {
+            hudTitle.textContent = 'Tanpa Sistem Sirkulasi 2D — Hydra (2 Lapis Sel & Rongga Gastrovaskular)';
+            const stretch = Math.sin(sp * 2.1) * 8;
+            const sway = Math.cos(sp * 2.4) * 9;
+            ctx.fillStyle = '#d6c5b0';
+            ctx.beginPath(); ctx.ellipse(cx, cy + 135, 95, 14, 0, 0, Math.PI * 2); ctx.fill();
+
+            const ectoGrad = ctx.createLinearGradient(cx - 54, cy, cx + 54, cy);
+            ectoGrad.addColorStop(0, '#d97706'); ectoGrad.addColorStop(0.5, '#fef08a'); ectoGrad.addColorStop(1, '#b45309');
+            ctx.fillStyle = ectoGrad; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.moveTo(cx - 58, cy + 130);
+            ctx.quadraticCurveTo(cx - 44, cy + 115, cx - 46, cy + 38);
+            ctx.quadraticCurveTo(cx - 50, cy - 32, cx - 36, cy - 82 - stretch);
+            ctx.quadraticCurveTo(cx - 108, cy - 145 - stretch + sway, cx - 138, cy - 120 - stretch - sway);
+            ctx.quadraticCurveTo(cx - 95, cy - 86 - stretch, cx - 20, cy - 80 - stretch);
+            ctx.lineTo(cx - 13, cy - 96 - stretch); ctx.lineTo(cx + 13, cy - 96 - stretch); ctx.lineTo(cx + 20, cy - 80 - stretch);
+            ctx.quadraticCurveTo(cx + 95, cy - 86 - stretch, cx + 138, cy - 120 - stretch + sway);
+            ctx.quadraticCurveTo(cx + 108, cy - 145 - stretch - sway, cx + 36, cy - 82 - stretch);
+            ctx.quadraticCurveTo(cx + 50, cy - 32, cx + 46, cy + 38);
+            ctx.quadraticCurveTo(cx + 44, cy + 115, cx + 58, cy + 130);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+
+            ctx.fillStyle = '#fff7ed';
+            ctx.beginPath();
+            ctx.moveTo(cx - 18, cy + 104); ctx.lineTo(cx - 13, cy - 90 - stretch);
+            ctx.lineTo(cx + 13, cy - 90 - stretch); ctx.lineTo(cx + 18, cy + 104);
+            ctx.closePath(); ctx.fill();
+
+            for (let i = 0; i < 14; i++) {
+              const p = (sp * 0.45 + i / 14) % 1;
+              const side = i % 2 === 0 ? -1 : 1;
+              const py = side === -1 ? (cy - 80 - stretch) + p * (175 + stretch) : (cy + 98) - p * (175 + stretch);
+              ctx.fillStyle = i % 2 === 0 ? '#ea580c' : '#0284c7';
+              ctx.beginPath(); ctx.arc(cx + side * 7, py, 3.6, 0, Math.PI * 2); ctx.fill();
+            }
+            drawCallout(ctx, cx, cy - 95 - stretch, cx - 165, cy - 75, 'Mulut / Lubang Tunggal', 'Air & nutrien keluar-masuk', '#1d4ed8');
+            drawCallout(ctx, cx + 7, cy - 8, cx + 168, cy - 32, 'Rongga Gastrovaskular', 'Pencernaan & distribusi difusi', '#ea580c');
+            drawCallout(ctx, cx + 42, cy + 52, cx + 168, cy + 52, 'Dinding 2 Lapis Sel', 'Difusi langsung jarak < 1 mm', '#0284c7');
+          } else if (m1State.org === 'planaria') {
+            hudTitle.textContent = 'Tanpa Sistem Sirkulasi 2D — Planaria (Rongga Gastrovaskular Bercabang Tiga)';
+            const wave = Math.sin(sp * 2.5) * 5;
+            const pGrad = ctx.createRadialGradient(cx, cy - 10, 18, cx, cy, 165);
+            pGrad.addColorStop(0, '#f8fafc'); pGrad.addColorStop(0.65, '#cbd5e1'); pGrad.addColorStop(1, '#94a3b8');
+            ctx.fillStyle = pGrad; ctx.strokeStyle = '#475569'; ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - 152); ctx.lineTo(cx + 62, cy - 98);
+            ctx.quadraticCurveTo(cx + 44, cy - 80, cx + 52, cy - 28);
+            ctx.quadraticCurveTo(cx + 58 + wave, cy + 50, cx + 32, cy + 138);
+            ctx.quadraticCurveTo(cx, cy + 162, cx - 32, cy + 138);
+            ctx.quadraticCurveTo(cx - 58 + wave, cy + 50, cx - 52, cy - 28);
+            ctx.quadraticCurveTo(cx - 44, cy - 80, cx - 62, cy - 98);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+
+            [-15, 15].forEach(ox => {
+              ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cx + ox, cy - 108, 7, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(cx + ox * 0.85, cy - 108, 3.8, 0, Math.PI * 2); ctx.fill();
+            });
+
+            ctx.strokeStyle = '#9a3412'; ctx.lineCap = 'round'; ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - 84); ctx.lineTo(cx, cy - 6);
+            ctx.moveTo(cx - 20, cy - 6); ctx.lineTo(cx - 18, cy + 122);
+            ctx.moveTo(cx + 20, cy - 6); ctx.lineTo(cx + 18, cy + 122);
+            ctx.stroke();
+
+            drawCallout(ctx, cx - 20, cy - 48, cx - 168, cy - 45, 'Rongga Bercabang Tiga', 'Distribusi nutrien ke tiap sel', '#9a3412');
+            drawCallout(ctx, cx + 48, cy + 48, cx + 168, cy + 55, 'Tubuh Pipih Dorsoventral', 'Difusi O2 & CO2 melintasi kulit', '#047857');
+          } else if (m1State.org === 'mollusk') {
+            hudTitle.textContent = 'Sirkulasi Terbuka 2D — Moluska (Hemosol & Hemosianin Biru)';
+            ctx.fillStyle = '#e2e8f0'; ctx.strokeStyle = '#475569'; ctx.lineWidth = 2.6;
+            ctx.beginPath(); ctx.ellipse(cx, cy + 6, 172, 118, -0.05, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#dbeafe';
+            ctx.beginPath(); ctx.ellipse(cx, cy + 8, 150, 96, -0.05, 0, Math.PI * 2); ctx.fill();
+
+            ctx.fillStyle = '#fda4af'; ctx.strokeStyle = '#be123c'; ctx.lineWidth = 1.8;
+            roundRectPath(ctx, cx - 42, cy + 38, 136, 32, 14); ctx.fill(); ctx.stroke();
+
+            const beat = 1 + Math.sin(sp * 5) * 0.12;
+            ctx.fillStyle = '#7c3aed';
+            ctx.beginPath(); ctx.ellipse(cx + 18, cy - 64, 22 * beat, 12 * beat, 0, 0, Math.PI * 2); ctx.fill();
+            drawShadedPipe(ctx, p => { p.moveTo(cx - 4, cy - 64); p.lineTo(cx - 108, cy - 38); p.moveTo(cx + 40, cy - 64); p.lineTo(cx + 115, cy - 32); }, 8, '#1d4ed8', '#60a5fa', '#dbeafe');
+
+            for (let i = 0; i < 20; i++) {
+              const ang = (sp * 0.35 + i / 20) * Math.PI * 2;
+              ctx.fillStyle = '#2563eb';
+              ctx.beginPath(); ctx.arc(cx + Math.cos(ang) * 116, cy + 8 + Math.sin(ang) * 68, 4, 0, Math.PI * 2); ctx.fill();
+            }
+            drawCallout(ctx, cx + 18, cy - 64, cx + 165, cy - 105, 'Jantung (2A + 1V)', 'Pompa hemolimfa ke hemosol', '#7c3aed');
+            drawCallout(ctx, cx - 110, cy - 10, cx - 168, cy - 22, 'Sinus Hemosol', 'Hemosianin (pigmen tembaga biru)', '#1d4ed8');
+            drawCallout(ctx, cx + 40, cy + 54, cx + 165, cy + 88, 'Insang Berfilamen', 'Pertukaran O2 & CO2', '#be123c');
+          } else if (m1State.org === 'arthropod') {
+            hudTitle.textContent = 'Sirkulasi Terbuka 2D — Belalang (Jantung Tubular, Ostia & Sistem Trakea)';
+            ctx.fillStyle = '#dcfce7'; ctx.strokeStyle = '#15803d'; ctx.lineWidth = 2.4;
+            roundRectPath(ctx, cx - 135, cy - 42, 305, 80, [18, 38, 38, 18]); ctx.fill(); ctx.stroke();
+
+            const pulse = Math.sin(sp * 6);
+            const hThick = 12 + pulse * 2.2;
+            ctx.fillStyle = '#7c3aed';
+            roundRectPath(ctx, cx - 50, cy - 30, 195, hThick, 6); ctx.fill();
+            ctx.fillRect(cx - 140, cy - 27, 92, 6);
+
+            ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2.6;
+            ctx.beginPath(); ctx.moveTo(cx - 128, cy + 4); ctx.lineTo(cx + 140, cy + 4);
+            for (let tx = cx - 90; tx <= cx + 115; tx += 42) {
+              ctx.moveTo(tx, cy + 4); ctx.lineTo(tx - 12, cy - 12);
+              ctx.moveTo(tx, cy + 4); ctx.lineTo(tx + 12, cy + 20);
+            }
+            ctx.stroke();
+
+            for (let i = 0; i < 16; i++) {
+              const p = (sp * 0.4 + i / 16) % 1;
+              const inHeart = i % 2 === 0;
+              ctx.fillStyle = '#6d28d9';
+              ctx.beginPath(); ctx.arc(inHeart ? (cx + 135 - p * 265) : (cx - 130 + p * 265), inHeart ? (cy - 24) : (cy + 22), 3.6, 0, Math.PI * 2); ctx.fill();
+            }
+            drawCallout(ctx, cx + 42, cy - 26, cx + 80, cy - 105, 'Jantung Tubular + Ostia', 'Pompa hemolimfa ke aorta', '#7c3aed');
+            drawCallout(ctx, cx - 46, cy + 4, cx - 145, cy + 95, 'Sistem Trakea (O2)', 'Jalur oksigen terpisah dari hemolimfa', '#0284c7');
+            drawCallout(ctx, cx + 70, cy + 22, cx + 145, cy + 95, 'Hemosol Ventral', 'Mengedarkan nutrien & hormon', '#15803d');
+          } else {
+            hudTitle.textContent = 'Sirkulasi Tertutup 2D — Cacing Tanah (5 Pasang Lengkung Aorta & Pembuluh Segmental)';
+            const wGrad = ctx.createLinearGradient(cx, cy - 58, cx, cy + 58);
+            wGrad.addColorStop(0, '#fdba74'); wGrad.addColorStop(0.5, '#ffedd5'); wGrad.addColorStop(1, '#fb923c');
+            ctx.fillStyle = wGrad; ctx.strokeStyle = '#9a3412'; ctx.lineWidth = 2.4;
+            roundRectPath(ctx, cx - 200, cy - 56, 400, 112, 50); ctx.fill(); ctx.stroke();
+
+            ctx.fillStyle = '#fcd34d'; ctx.strokeStyle = '#b45309'; ctx.lineWidth = 1.5;
+            roundRectPath(ctx, cx - 172, cy - 14, 344, 28, 12); ctx.fill(); ctx.stroke();
+
+            drawShadedPipe(ctx, p => { p.moveTo(cx + 172, cy - 34); p.lineTo(cx - 172, cy - 34); }, 9, '#991b1b', '#ef4444', '#fca5a5');
+            drawShadedPipe(ctx, p => { p.moveTo(cx - 172, cy + 34); p.lineTo(cx + 172, cy + 34); }, 9, '#991b1b', '#dc2626', '#fca5a5');
+
+            for (let i = 0; i < 5; i++) {
+              const ax = cx - 138 + i * 24;
+              const pulseW = 7.5 + Math.sin(sp * 6.5 - i * 0.55) * 2;
+              drawShadedPipe(ctx, p => { p.moveTo(ax, cy - 34); p.quadraticCurveTo(ax - 6, cy, ax, cy + 34); }, pulseW, '#7f1d1d', '#ef4444', '#fecaca');
+            }
+            for (let j = 0; j < 4; j++) {
+              const sx = cx + 60 + j * 30;
+              drawShadedPipe(ctx, p => { p.moveTo(sx, cy + 34); p.quadraticCurveTo(sx + 5, cy, sx, cy - 34); }, 4.2, '#991b1b', '#f87171', null);
+            }
+            for (let i = 0; i < 20; i++) {
+              const u = (sp * 0.45 + i / 20) % 1;
+              let px, py;
+              if (i < 6) { px = cx + 168 - u * 336; py = cy - 34; }
+              else if (i < 14) { const ai = (i - 6) % 5; px = cx - 138 + ai * 24 - Math.sin(u * Math.PI) * 5; py = cy - 34 + u * 68; }
+              else { px = cx - 168 + u * 336; py = cy + 34; }
+              ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(px, py, 3, 0, Math.PI * 2); ctx.fill();
+            }
+            drawCallout(ctx, cx - 90, cy, cx - 125, cy - 104, '5 Pasang Lengkung Aorta', 'Memompa darah dorsal → ventral', '#dc2626');
+            drawCallout(ctx, cx + 88, cy - 34, cx + 125, cy - 104, 'Pembuluh Dorsal', 'Aliran darah ke anterior', '#b91c1c');
+            drawCallout(ctx, cx - 60, cy + 34, cx - 105, cy + 104, 'Pembuluh Ventral', 'Hemoglobin terlarut di plasma', '#1d4ed8');
+          }
+        }
+      }
+
+      // --- MODUL 2 ---
+      else if (appState.mod === 'mod2') {
+        if (is3D) {
+          threeEngine.cellsGroup.visible = m2State.tab === 'cells';
+          threeEngine.clotGroup.visible = m2State.tab === 'clot';
+          if (m2State.tab === 'cells') {
+            hudTitle.textContent = 'Sentrifugasi & Morfologi Sel Darah 3D';
+            threeEngine.tubeGrp.visible = m2State.cellFocus === 'all';
+            const labels = [];
+            if (m2State.cellFocus === 'all') {
+              labels.push({ pos: new THREE.Vector3(-3.15, 1.35, 0), text: 'Plasma (55%)', ox: -35, oy: -25, color: '#fde047' });
+              labels.push({ pos: new THREE.Vector3(-3.15, -1.0, 0), text: 'Eritrosit (45%)', ox: -35, oy: 25, color: '#f87171' });
+            }
+            threeEngine.cellPlacements.forEach((p, i) => {
+              const item = threeEngine.cellObjs[p.key];
+              const focused = m2State.cellFocus === 'all' || m2State.cellFocus === p.key;
+              item.mesh.visible = focused;
+              if (focused) {
+                const targetPos = m2State.cellFocus === 'all' ? item.basePos : new THREE.Vector3(0, 0, 0);
+                item.mesh.position.lerp(targetPos, 0.14);
+                item.mesh.rotation.y = t * 0.7 + i;
+                const s = m2State.cellFocus === 'all' ? 1 : 1.7;
+                item.mesh.scale.lerp(new THREE.Vector3(s, s, s), 0.14);
+                labels.push({ pos: item.mesh.position, text: item.label, ox: 0, oy: -40, color: item.color });
+              }
+            });
+            render3DLabels(labels, threeEngine.camera, overlay, svg, true);
+          } else {
+            const step = m2State.clotStep === 0 ? (Math.floor(t * 0.45) % 4) + 1 : m2State.clotStep;
+            const isHemophilia = m2State.clotCond === 'hemophilia';
+            const effectiveStep = (step === 4 && isHemophilia) ? 3 : step;
+
+            const stepTitles = {
+              1: 'Tahap 1/4: Cedera Endotelium & Kolagen Terekspos (Perdarahan Deras — 100% Bocor)',
+              2: 'Tahap 2/4: Vasokonstriksi Otot Polos Pembuluh (Lumen Menyempit — ~55% Bocor)',
+              3: isHemophilia
+                ? 'Tahap 4 (Hemofilia): Defisiensi Faktor VIII/IX — Jaring Fibrin GAGAL Terbentuk (~25% Bocor)'
+                : 'Tahap 3/4: Adhesi & Agregasi Sumbat Trombosit Sementara (~20% Bocor)',
+              4: 'Tahap 4/4: Polimerisasi Jaring Fibrin & Jeratan Eritrosit (Perdarahan Berhenti — 0% Bocor)'
+            };
+            hudTitle.textContent = stepTitles[step];
+
+            // 1. Animasi Vasokonstriksi pada segmen dinding & pita otot polos pembuluh
+            const constrictTarget = step >= 2 ? 0.34 : 0.0;
+            threeEngine.clotVesselSegs.forEach(s => {
+              const distWound = Math.abs(s.baseX);
+              const pinch = constrictTarget * Math.exp(-(distWound * distWound) / 1.45);
+              const targetR = 1.0 - pinch;
+              const curR = s.mesh.scale.y;
+              const nextR = curR + (targetR - curR) * 0.14;
+              s.mesh.scale.set(1, nextR, nextR);
+            });
+            threeEngine.clotSmoothBands.forEach(b => {
+              const distWound = Math.abs(b.baseX);
+              const pinch = constrictTarget * Math.exp(-(distWound * distWound) / 1.45);
+              const targetR = 1.0 - pinch;
+              const curR = b.mesh.scale.y;
+              const nextR = curR + (targetR - curR) * 0.14;
+              b.mesh.scale.set(1, nextR, nextR);
+              b.mesh.material.color.setHex(step >= 2 ? 0xbe123c : 0xe11d48);
+            });
+
+            const woundY = -1.42 * (1.0 - constrictTarget);
+            threeEngine.woundRim.position.y = woundY + 0.04;
+            threeEngine.woundRim.scale.setScalar(step >= 2 ? 0.76 : 1.0);
+            threeEngine.collagenFibers.forEach((cf, idx) => {
+              cf.mesh.position.y = woundY + 0.06;
+              cf.mesh.position.x = Math.cos(cf.ang) * (step >= 2 ? 0.32 : 0.42);
+              cf.mesh.position.z = Math.sin(cf.ang) * (step >= 2 ? 0.32 : 0.42);
+              cf.mesh.rotation.y = Math.sin(t * 3 + idx) * 0.15;
+            });
+
+            // 2. Animasi Trombosit: mengalir di tahap 1-2, menempel & membentuk sumbat di tahap 3-4
+            threeEngine.clotPlatelets.forEach((p, idx) => {
+              if (step >= 3) {
+                const target = new THREE.Vector3(
+                  p.userData.plugPos.x,
+                  woundY + 0.06 + Math.floor(idx / 9) * 0.12,
+                  p.userData.plugPos.z
+                );
+                p.position.lerp(target, 0.12);
+                p.scale.setScalar(1.12 + Math.sin(t * 4 + idx) * 0.05);
+              } else {
+                const u = (t * 0.36 + p.userData.flowOffset) % 1;
+                const x = -2.6 + u * 5.2;
+                const pinch = constrictTarget * Math.exp(-(x * x) / 1.45);
+                p.position.set(x, p.userData.laneY * (1 - pinch), p.userData.laneZ * (1 - pinch));
+                p.scale.setScalar(0.85);
+              }
+              p.rotation.y += 0.03;
+            });
+
+            // 3. Animasi Jaring Fibrin (hanya muncul pada tahap 4 kondisi Normal)
+            const showFibrin = (step === 4 && !isHemophilia);
+            threeEngine.clotFibrinMeshes.forEach((f, idx) => {
+              f.visible = showFibrin;
+              if (showFibrin) {
+                f.position.y = (woundY - (-1.32));
+                const grow = Math.min(1, ((t * 1.4) % 1.2) + 0.65);
+                f.scale.set(1, grow, 1);
+              }
+            });
+
+            // 4. Animasi Eritrosit dalam Lumen (sebagian terjerat jaring fibrin di tahap 4)
+            threeEngine.clotFlowRBCs.forEach((r, idx) => {
+              if (showFibrin && idx < 6) {
+                const tp = r.userData.trappedPos;
+                r.position.lerp(new THREE.Vector3(tp.x, woundY + 0.34 + (idx % 2) * 0.14, tp.z), 0.12);
+                r.rotation.z = Math.sin(t * 2 + idx) * 0.2;
+              } else {
+                const speed = step === 2 ? 0.46 : 0.32;
+                const u = (t * speed + r.userData.offset) % 1;
+                const x = -2.6 + u * 5.2;
+                const pinch = constrictTarget * Math.exp(-(x * x) / 1.45);
+                r.position.set(x, r.userData.yBase * (1 - pinch), r.userData.zBase * (1 - pinch));
+                r.rotation.y += 0.03;
+                r.rotation.z += 0.02;
+              }
+            });
+
+            // 5. Animasi Kebocoran Darah Keluar Luka (deras tahap 1 -> berkurang tahap 2 -> sedikit tahap 3 -> 0% tahap 4)
+            const leakCount = step === 1 ? 12 : step === 2 ? 7 : effectiveStep === 3 ? 3 : 0;
+            const leakSpeed = step === 1 ? 0.95 : step === 2 ? 0.65 : 0.42;
+            threeEngine.clotLeakRBCs.forEach((r, idx) => {
+              r.visible = idx < leakCount;
+              if (r.visible) {
+                const u = (t * leakSpeed + r.userData.phase) % 1;
+                r.position.set(
+                  r.userData.spreadX * (0.3 + u * 1.4),
+                  woundY - u * 1.35,
+                  r.userData.spreadZ * (0.3 + u * 1.4)
+                );
+                r.rotation.x += 0.06;
+                r.rotation.z += 0.05;
+              }
+            });
+
+            const plasmaLeakCount = step === 1 ? 18 : step === 2 ? 10 : effectiveStep === 3 ? 4 : 0;
+            threeEngine.clotLeakPlasma.forEach((d, idx) => {
+              d.visible = idx < plasmaLeakCount;
+              if (d.visible) {
+                const u = (t * leakSpeed * 1.15 + d.userData.phase) % 1;
+                d.position.set(
+                  d.userData.spreadX * (0.25 + u * 1.5),
+                  woundY - u * 1.45,
+                  d.userData.spreadZ * (0.25 + u * 1.5)
+                );
+              }
+            });
+
+            // 6. Label Penunjuk 3D Dinamis Sesuai Tahap Aktif
+            const clotLabels = [
+              { pos: new THREE.Vector3(-0.42, woundY + 0.05, 0.35), text: 'Robekan Endotelium & Kolagen Terekspos', ox: -118, oy: 28, color: '#fde68a' }
+            ];
+            if (step >= 2) {
+              clotLabels.push({ pos: new THREE.Vector3(-0.85, -woundY * 0.95, 0), text: 'Vasokonstriksi Otot Polos', ox: -95, oy: -42, color: '#fb7185' });
+            }
+            if (step >= 3) {
+              clotLabels.push({ pos: new THREE.Vector3(0, woundY + 0.18, 0), text: 'Sumbat Trombosit Sementara', ox: 108, oy: 18, color: '#facc15' });
+            }
+            if (showFibrin) {
+              clotLabels.push({ pos: new THREE.Vector3(0.25, woundY + 0.45, 0.25), text: 'Anyaman Benang Fibrin & Eritrosit Terjerat', ox: 112, oy: -38, color: '#38bdf8' });
+            } else if (step === 4 && isHemophilia) {
+              clotLabels.push({ pos: new THREE.Vector3(0.25, woundY + 0.45, 0.25), text: 'Fibrin GAGAL (Defisiensi Faktor VIII/IX)', ox: 112, oy: -38, color: '#f87171' });
+            } else {
+              clotLabels.push({ pos: new THREE.Vector3(0.15, woundY - 0.72, 0.2), text: step === 1 ? 'Aliran Darah Keluar Deras' : 'Kebocoran Berkurang', ox: 105, oy: 52, color: '#f87171' });
+            }
+            render3DLabels(clotLabels, threeEngine.camera, overlay, svg, true);
+          }
+          threeEngine.renderer.render(threeEngine.scene, threeEngine.camera);
+        } else {
+          render3DLabels([], null, overlay, svg, false);
+          const { w, h, ctx } = fitCanvas(document.getElementById('canvas2D'));
+          ctx.clearRect(0, 0, w, h);
+
+          if (m2State.tab === 'cells') {
+            hudTitle.textContent = 'Fraksinasi Sentrifugasi & Lapang Pandang Mikroskop Darah 2D';
+            const tx = w * 0.13, ty = h * 0.22, tw = 58, th = h * 0.65;
+            ctx.fillStyle = '#ffffff';
+            roundRectPath(ctx, tx, ty, tw, th, [6, 6, 28, 28]); ctx.fill();
+            ctx.fillStyle = '#fef08a'; ctx.fillRect(tx + 2, ty + 8, tw - 4, th * 0.54 - 6);
+            ctx.fillStyle = '#e0e7ff'; ctx.fillRect(tx + 2, ty + th * 0.54 + 2, tw - 4, 8);
+            ctx.fillStyle = '#dc2626'; roundRectPath(ctx, tx + 2, ty + th * 0.54 + 10, tw - 4, th * 0.46 - 12, [0, 0, 26, 26]); ctx.fill();
+            ctx.strokeStyle = '#334155'; ctx.lineWidth = 2.2; roundRectPath(ctx, tx, ty, tw, th, [6, 6, 28, 28]); ctx.stroke();
+
+            drawCallout(ctx, tx + tw, ty + th * 0.26, tx + tw + 85, ty + th * 0.22, 'Plasma (55%)', '92% Air, Albumin, Fibrinogen', '#ca8a04');
+            drawCallout(ctx, tx + tw, ty + th * 0.54 + 6, tx + tw + 85, ty + th * 0.52, 'Buffy Coat (<1%)', 'Leukosit & Trombosit', '#4338ca');
+            drawCallout(ctx, tx + tw, ty + th * 0.80, tx + tw + 85, ty + th * 0.80, 'Eritrosit (45%)', 'Transpor O2 via hemoglobin', '#dc2626');
+
+            const mx = w * 0.72, my = h * 0.52, mr = Math.min(w * 0.22, h * 0.36);
+            ctx.fillStyle = '#fef3c7'; ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#334155'; ctx.lineWidth = 3.5; ctx.stroke();
+
+            const focus = m2State.cellFocus;
+            [[-62, -38, 0.2], [58, -42, -0.4], [-64, 42, 0.5], [62, 40, -0.2], [0, -68, 0.1], [0, 68, -0.1]].forEach(([dx, dy, ang], idx) => {
+              const sc = focus === 'rbc' ? 1.32 : 1.0;
+              drawRBC2D(ctx, mx + dx + Math.sin(t * 1.2 + idx) * 2, my + dy + Math.cos(t * 1.1 + idx) * 2, 14 * sc, 10 * sc, ang, true);
+            });
+
+            function drawWBCCell(type, cx0, cy0, sc) {
+              ctx.save(); ctx.translate(cx0, cy0); ctx.scale(sc, sc);
+              const r = type === 'monocyte' ? 21 : type === 'lymphocyte' ? 16 : 18;
+              ctx.fillStyle = '#eef2ff'; ctx.strokeStyle = '#6366f1'; ctx.lineWidth = 1.5;
+              ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+              ctx.fillStyle = '#312e81';
+              if (type === 'lymphocyte') { ctx.beginPath(); ctx.arc(1, 0, r * 0.72, 0, Math.PI * 2); ctx.fill(); }
+              else if (type === 'monocyte') { ctx.beginPath(); ctx.arc(0, 0, 10, 0.35 * Math.PI, 1.65 * Math.PI); ctx.lineWidth = 7; ctx.strokeStyle = '#3730a3'; ctx.lineCap = 'round'; ctx.stroke(); }
+              else {
+                [[-6, -3], [0, -6], [6, -2], [2, 5]].forEach(([lx, ly]) => { ctx.beginPath(); ctx.arc(lx, ly, 4, 0, Math.PI * 2); ctx.fill(); });
+              }
+              ctx.restore();
+            }
+            drawWBCCell('neutrophil', mx - 26, my - 16, focus === 'neutrophil' ? 1.4 : 0.95);
+            drawWBCCell('eosinophil', mx + 26, my - 14, focus === 'eosinophil' ? 1.4 : 0.95);
+            drawWBCCell('basophil', mx - 26, my + 22, focus === 'basophil' ? 1.4 : 0.95);
+            drawWBCCell('lymphocyte', mx + 26, my + 22, focus === 'lymphocyte' ? 1.4 : 0.95);
+            drawWBCCell('monocyte', mx, my + 2, focus === 'monocyte' ? 1.35 : 0.9);
+          } else {
+            const step = m2State.clotStep === 0 ? (Math.floor(t * 0.45) % 4) + 1 : m2State.clotStep;
+            const isHemophilia = m2State.clotCond === 'hemophilia';
+            const effectiveStep = (step === 4 && isHemophilia) ? 3 : step;
+
+            const stepTitles2D = {
+              1: 'Tahap 1/4: Cedera Endotelium & Kolagen Terekspos (100% Bocor)',
+              2: 'Tahap 2/4: Vasokonstriksi Otot Polos Pembuluh (~55% Bocor)',
+              3: isHemophilia
+                ? 'Tahap 4 (Hemofilia): Fibrin GAGAL Terbentuk — Perdarahan Berlanjut (~25% Bocor)'
+                : 'Tahap 3/4: Agregasi Sumbat Trombosit Sementara (~20% Bocor)',
+              4: 'Tahap 4/4: Anyaman Benang Fibrin & Eritrosit Terjerat (0% Bocor)'
+            };
+            hudTitle.textContent = stepTitles2D[step];
+
+            const vy = h * 0.34;
+            const pinch = step >= 2 ? 18 : 0;
+            const gapHalf = step >= 2 ? w * 0.052 : w * 0.072;
+            const topWallY = vy - 48 + pinch * 0.5;
+            const botWallY = vy + 42 - pinch * 0.5;
+
+            // Lumen darah & dinding otot polos
+            ctx.fillStyle = '#fecaca';
+            ctx.fillRect(36, topWallY, w - 72, botWallY - topWallY);
+
+            ctx.fillStyle = step >= 2 ? '#be123c' : '#f87171';
+            ctx.fillRect(36, topWallY - 12, w - 72, 12);
+            ctx.fillRect(36, botWallY, (w * 0.5 - gapHalf) - 36, 12);
+            ctx.fillRect(w * 0.5 + gapHalf, botWallY, (w - 36) - (w * 0.5 + gapHalf), 12);
+
+            // Panah kontraksi otot polos pada tahap 2+
+            if (step >= 2) {
+              drawFlowArrow(ctx, w * 0.34, topWallY - 22, Math.PI / 2, 6, '#be123c');
+              drawFlowArrow(ctx, w * 0.66, topWallY - 22, Math.PI / 2, 6, '#be123c');
+              drawFlowArrow(ctx, w * 0.34, botWallY + 24, -Math.PI / 2, 6, '#be123c');
+              drawFlowArrow(ctx, w * 0.66, botWallY + 24, -Math.PI / 2, 6, '#be123c');
+            }
+
+            // Serabut kolagen terekspos di tepi luka
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 2.4;
+            for (let k = -2; k <= 2; k++) {
+              ctx.beginPath();
+              ctx.moveTo(w * 0.5 - gapHalf, botWallY + 4 + k * 2);
+              ctx.lineTo(w * 0.5 - gapHalf + 11, botWallY + 1 + k * 3);
+              ctx.moveTo(w * 0.5 + gapHalf, botWallY + 4 + k * 2);
+              ctx.lineTo(w * 0.5 + gapHalf - 11, botWallY + 1 + k * 3);
+              ctx.stroke();
+            }
+
+            // Eritrosit mengalir di dalam lumen (sebagian terjerat di tahap 4)
+            const showFibrin2D = (step === 4 && !isHemophilia);
+            for (let i = 0; i < 12; i++) {
+              if (showFibrin2D && i < 4) {
+                const tx = w * 0.5 + (i - 1.5) * 14;
+                const ty = botWallY - 12 - (i % 2) * 8;
+                drawRBC2D(ctx, tx, ty, 9, 5.8, (i % 2 === 0 ? 0.25 : -0.25), true);
+              } else {
+                const spd = step === 2 ? 125 : 92;
+                const rx = 50 + ((t * spd + i * 62) % (w - 100));
+                const ry = (topWallY + botWallY) * 0.5 + Math.sin(i * 1.7) * ((botWallY - topWallY) * 0.28);
+                drawRBC2D(ctx, rx, ry, 9.5, 6, 0.1, true);
+              }
+            }
+
+            // Pancaran perdarahan keluar celah luka (berkurang bertahap hingga 0% di tahap 4)
+            const leakAlpha = step === 1 ? 0.72 : step === 2 ? 0.45 : effectiveStep === 3 ? 0.22 : 0;
+            if (leakAlpha > 0) {
+              const spread = step === 1 ? 38 : step === 2 ? 22 : 12;
+              ctx.fillStyle = `rgba(220, 38, 38, ${leakAlpha})`;
+              ctx.beginPath();
+              ctx.moveTo(w * 0.5 - gapHalf * 0.85, botWallY + 8);
+              ctx.lineTo(w * 0.5 + gapHalf * 0.85, botWallY + 8);
+              ctx.lineTo(w * 0.5 + spread, botWallY + 76);
+              ctx.lineTo(w * 0.5 - spread, botWallY + 76);
+              ctx.closePath();
+              ctx.fill();
+
+              const dropN = step === 1 ? 6 : step === 2 ? 3 : 1;
+              for (let d = 0; d < dropN; d++) {
+                const u = (t * 0.95 + d / dropN) % 1;
+                drawRBC2D(ctx, w * 0.5 + Math.sin(d * 2.1) * spread * 0.55 * u, botWallY + 12 + u * 60, 7.5, 4.8, u * 2, true);
+              }
+            }
+
+            // Sumbat trombosit pada tahap 3 & 4
+            if (step >= 3) {
+              for (let row = 0; row < 2; row++) {
+                const cols = row === 0 ? 6 : 4;
+                for (let c = 0; c < cols; c++) {
+                  const px = w * 0.5 + (c - (cols - 1) / 2) * 11;
+                  const py = botWallY + 2 - row * 8;
+                  ctx.fillStyle = '#facc15';
+                  ctx.strokeStyle = '#a16207';
+                  ctx.lineWidth = 1.2;
+                  ctx.beginPath();
+                  ctx.arc(px, py, 6.2, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.stroke();
+                }
+              }
+            }
+
+            // Jaring benang fibrin pada tahap 4 kondisi Normal
+            if (showFibrin2D) {
+              ctx.strokeStyle = '#0284c7';
+              ctx.lineWidth = 2.3;
+              for (let i = -34; i <= 34; i += 8.5) {
+                ctx.beginPath();
+                ctx.moveTo(w * 0.5 + i, botWallY - 22);
+                ctx.lineTo(w * 0.5 - i * 0.9, botWallY + 10);
+                ctx.stroke();
+              }
+            }
+
+            // Callout anatomis dinamis di Mode 2D
+            drawCallout(ctx, w * 0.5 - gapHalf, botWallY + 6, w * 0.21, botWallY + 52, 'Robekan & Kolagen Terekspos', 'Memicu adhesi trombosit', '#d97706');
+            if (step >= 2) {
+              drawCallout(ctx, w * 0.34, topWallY - 6, w * 0.24, topWallY - 46, 'Vasokonstriksi Otot Polos', 'Diameter lumen menyempit', '#be123c');
+            }
+            if (step >= 3) {
+              drawCallout(ctx, w * 0.5 + 16, botWallY - 2, w * 0.78, botWallY + 46, 'Sumbat Trombosit', 'Agregasi penutup celah luka', '#ca8a04');
+            }
+            if (showFibrin2D) {
+              drawCallout(ctx, w * 0.5 + 18, botWallY - 16, w * 0.76, topWallY - 46, 'Anyaman Benang Fibrin', 'Menjerat eritrosit (0% bocor)', '#0284c7');
+            }
+
+            const by = h * 0.82;
+            const boxes = [
+              { x: w * 0.18, title: '1-2. Cedera & Vasokonstriksi', sub: 'Kolagen terekspos & lumen menyempit', active: step <= 2 },
+              { x: w * 0.50, title: '3. Sumbat Trombosit', sub: 'Protrombin → Trombin (Ca2+ & Vit. K)', active: step === 3 },
+              { x: w * 0.82, title: '4. Fibrinogen → Fibrin', sub: !isHemophilia ? 'Jaring bekuan stabil (0% bocor)' : 'GAGAL (Hemofilia)', active: step === 4 }
+            ];
+            boxes.forEach((b, idx) => {
+              if (idx < 2) {
+                ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 2.2;
+                ctx.beginPath(); ctx.moveTo(b.x + 82, by); ctx.lineTo(boxes[idx + 1].x - 84, by); ctx.stroke();
+                drawFlowArrow(ctx, boxes[idx + 1].x - 86, by, 0, 6.5, '#1d4ed8');
+              }
+              ctx.fillStyle = b.active ? '#dbeafe' : '#f8fafc';
+              ctx.strokeStyle = b.active ? '#1d4ed8' : '#94a3b8';
+              ctx.lineWidth = b.active ? 2.4 : 1.5;
+              roundRectPath(ctx, b.x - 82, by - 24, 164, 48, 8); ctx.fill(); ctx.stroke();
+              ctx.fillStyle = '#0f172a'; ctx.font = '700 10.5px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(b.title, b.x, by - 5);
+              ctx.fillStyle = '#475569'; ctx.font = '500 9.5px Inter, sans-serif'; ctx.fillText(b.sub, b.x, by + 11);
+            });
+          }
+        }
+      }
+
+      // --- MODUL 3 ---
+      else if (appState.mod === 'mod3') {
+        updateM3MetricsOnly();
+        if (is3D) {
+          threeEngine.wallsGrp.visible = m3State.tab === 'walls';
+          threeEngine.capGrp.visible = m3State.tab === 'capillary';
+          threeEngine.profGrp.visible = m3State.tab === 'profile';
+
+          let labels = [];
+          if (m3State.tab === 'walls') {
+            const vt = m3State.vtype;
+            threeEngine.outerCoat.visible = vt !== 'capillary';
+            threeEngine.smoothMuscle.visible = vt !== 'capillary';
+            threeEngine.smoothMuscle.scale.set(vt === 'vein' ? 1.12 : 1, vt === 'vein' ? 1.12 : 1, 1);
+            threeEngine.outerCoat.scale.set(vt === 'vein' ? 1.08 : 1, vt === 'vein' ? 1.08 : 1, 1);
+            threeEngine.valve1.visible = vt === 'vein';
+            threeEngine.valve2.visible = vt === 'vein';
+            threeEngine.plaqueMesh.visible = vt === 'artery' && m3State.plaque > 0;
+            const pScale = (m3State.plaque / 85) * 1.15;
+            threeEngine.plaqueMesh.scale.set(1.05, Math.max(0.05, pScale * 0.85), 2.15);
+
+            const speedFactor = vt === 'artery' ? (1 - m3State.plaque * 0.007) * 0.05 : vt === 'vein' ? 0.025 : 0.014;
+            threeEngine.m3Rbcs.forEach((r, idx) => {
+              r.position.z += speedFactor;
+              if (r.position.z > 2.0) r.position.z = -2.0;
+              if (vt === 'capillary') { r.position.x = 0; r.position.y = 0; }
+              else if (vt === 'artery' && m3State.plaque > 20 && r.position.y < -0.1) r.position.y = 0.25 + (idx % 3) * 0.15;
+            });
+
+            labels.push({ pos: new THREE.Vector3(0, 0.88, 1.9), text: 'Endotelium (Lapisan Dalam)', ox: 90, oy: -32, color: '#fecdd3' });
+            if (vt !== 'capillary') {
+              labels.push({ pos: new THREE.Vector3(-1.15, 0, 1.8), text: vt === 'artery' ? 'Otot Polos Tebal' : 'Otot Polos Tipis', ox: -90, oy: -22, color: '#f87171' });
+              labels.push({ pos: new THREE.Vector3(1.5, -0.4, 1.6), text: 'Jaringan Ikat Luar', ox: 90, oy: 28, color: '#fde68a' });
+            }
+            if (vt === 'vein') labels.push({ pos: new THREE.Vector3(0, 0.35, 0.4), text: 'Katup Vena Satu Arah', ox: -80, oy: 42, color: '#93c5fd' });
+            if (vt === 'artery' && m3State.plaque > 0) labels.push({ pos: new THREE.Vector3(0, -0.65, 0.5), text: `Plak Aterosklerosis (${m3State.plaque}%)`, ox: 80, oy: 50, color: '#facc15' });
+            hudTitle.textContent = vt === 'artery' ? 'Struktur Dinding Arteri 3D' : vt === 'vein' ? 'Struktur Dinding Vena 3D' : 'Dinding Kapiler 3D';
+          } else if (m3State.tab === 'capillary') {
+            hudTitle.textContent = 'Sfingter Prekapiler & Pompa Otot Vena 3D';
+            const open = m3State.sphincter === 'active';
+            threeEngine.capLoop.material.color.setHex(open ? 0xef4444 : 0x475569);
+            threeEngine.sphincterRing.scale.setScalar(open ? 1.35 : 0.78);
+            const phase = m3State.pump === 'contract' ? 1 : m3State.pump === 'relax' ? -1 : Math.sin(t * 2.5);
+            const sq = phase > 0 ? 0.16 : 0;
+            threeEngine.muscleL.position.x = 1.12 + sq;
+            threeEngine.muscleR.position.x = 2.18 - sq;
+            labels = [
+              { pos: new THREE.Vector3(-2.05, 0.15, 0), text: open ? 'Sfingter Terbuka' : 'Sfingter Tertutup', ox: -72, oy: -44, color: '#facc15' },
+              { pos: new THREE.Vector3(1.65, 0, 0), text: phase > 0 ? 'Otot Kontraksi (Pompa Vena)' : 'Otot Relaksasi', ox: 60, oy: 48, color: '#60a5fa' }
+            ];
+          } else {
+            hudTitle.textContent = 'Profil 3D Tekanan, Luas & Kecepatan';
+            threeEngine.cursorPlane.position.x = ((m3State.seg / 100) - 0.5) * 5.2;
+            labels = [
+              { pos: new THREE.Vector3(-2.2, 0.9, -0.55), text: 'Tekanan Darah (Merah)', ox: -72, oy: -38, color: '#f87171' },
+              { pos: new THREE.Vector3(0, 1.1, 0), text: 'Luas Penampang (Biru)', ox: 0, oy: -44, color: '#38bdf8' },
+              { pos: new THREE.Vector3(2.2, 0.2, 0.55), text: 'Kecepatan Aliran (Hijau)', ox: 72, oy: 42, color: '#34d399' }
+            ];
+          }
+          render3DLabels(labels, threeEngine.camera, overlay, svg, true);
+          threeEngine.renderer.render(threeEngine.scene, threeEngine.camera);
+        } else {
+          render3DLabels([], null, overlay, svg, false);
+          const { w, h, ctx } = fitCanvas(document.getElementById('canvas2D'));
+          ctx.clearRect(0, 0, w, h);
+
+          if (m3State.tab === 'walls') {
+            hudTitle.textContent = 'Perbandingan Perspektif 2D Dinding Arteri, Vena & Kapiler';
+            const items = [
+              { x: w * 0.21, name: 'Arteri', rOut: 60, rMid: 46, rIn: 25, col: '#dc2626', note: 'Otot polos tebal & elastis' },
+              { x: w * 0.53, name: 'Vena', rOut: 62, rMid: 52, rIn: 40, col: '#2563eb', note: 'Lumen lebar & berkatup' },
+              { x: w * 0.82, name: 'Kapiler', rOut: 20, rMid: 20, rIn: 14, col: '#7c3aed', note: '1 lapis sel endotelium' }
+            ];
+            items.forEach(it => {
+              const cy = h * 0.55;
+              const dx3d = 20, dy3d = -22;
+              ctx.fillStyle = it.rOut > it.rMid ? '#f59e0b' : '#c084fc';
+              ctx.beginPath(); ctx.ellipse(it.x + dx3d, cy + dy3d, it.rOut, it.rOut * 0.92, 0, 0, Math.PI * 2); ctx.fill();
+              ctx.fillRect(it.x - it.rOut + dx3d * 0.5, cy + dy3d, it.rOut * 2, -dy3d);
+
+              if (it.rOut > it.rMid) {
+                ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(it.x, cy, it.rOut, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#f87171'; ctx.beginPath(); ctx.arc(it.x, cy, it.rMid, 0, Math.PI * 2); ctx.fill();
+              }
+              ctx.fillStyle = '#fecdd3'; ctx.beginPath(); ctx.arc(it.x, cy, it.rIn + 4, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = it.col; ctx.beginPath(); ctx.arc(it.x, cy, it.rIn, 0, Math.PI * 2); ctx.fill();
+
+              if (it.name === 'Arteri' && m3State.plaque > 0) {
+                const pH = it.rIn * 1.4 * (m3State.plaque / 85);
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath(); ctx.ellipse(it.x, cy + it.rIn - pH * 0.45, it.rIn * 0.85, pH * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+              }
+              drawCallout(ctx, it.x + dx3d * 0.5, cy - it.rOut + dy3d * 0.5, it.x, cy - 116, it.name, it.note, it.col);
+            });
+          } else if (m3State.tab === 'capillary') {
+            hudTitle.textContent = 'Sfingter Prekapiler (Kiri) & Pompa Otot Rangka Vena (Kanan) 2D';
+            const lx = w * 0.28, ly = h * 0.54, open = m3State.sphincter === 'active';
+            drawShadedPipe(ctx, p => { p.moveTo(lx - 105, ly); p.lineTo(lx + 105, ly); }, 13, '#1e293b', '#7c3aed', null);
+            [-56, 56].forEach(dy => {
+              drawShadedPipe(ctx, p => { p.moveTo(lx - 66, ly); p.quadraticCurveTo(lx, ly + dy * 1.5, lx + 66, ly); }, 6.5, '#64748b', open ? '#ef4444' : '#cbd5e1', null);
+              ctx.fillStyle = open ? '#10b981' : '#f59e0b';
+              ctx.beginPath(); ctx.arc(lx - 60, ly + dy * 0.24, open ? 4 : 7.5, 0, Math.PI * 2); ctx.fill();
+            });
+            drawCallout(ctx, lx - 60, ly - 14, lx - 20, ly - 115, open ? 'Sfingter Terbuka' : 'Sfingter Tertutup', open ? 'Aliran kapiler aktif' : 'Darah pintas metarteriol', '#1d4ed8');
+
+            const vx = w * 0.74, vy = h * 0.54;
+            const phase = m3State.pump === 'contract' ? 1 : m3State.pump === 'relax' ? -1 : Math.sin(t * 2.6);
+            const squeeze = phase > 0 ? 12 : 0;
+            [-1, 1].forEach(side => {
+              ctx.fillStyle = '#f87171'; ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = 1.8;
+              ctx.beginPath(); ctx.ellipse(vx + side * (34 - squeeze * 0.55), vy, 16 + squeeze * 0.4, 88, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            });
+            ctx.fillStyle = '#3b82f6'; ctx.fillRect(vx - 16, vy - 95, 32, 190);
+            drawCallout(ctx, vx + 34, vy, vx + 40, vy - 115, phase > 0 ? 'Otot Kontraksi' : 'Otot Relaksasi', phase > 0 ? 'Katup atas buka, katup bawah tutup' : 'Katup atas tutup cegah arus balik', '#2563eb');
+          } else {
+            hudTitle.textContent = 'Grafik Fisiologis Tekanan Darah, Total Luas Penampang & Kecepatan 2D';
+            const padL = 56, padR = 26, padT = 52, padB = 42, gw = w - padL - padR, gh = h - padT - padB;
+            ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, padT + gh); ctx.lineTo(padL + gw, padT + gh); ctx.stroke();
+
+            const segs = ['Aorta', 'Arteri', 'Arteriol', 'Kapiler', 'Venula', 'Vena', 'Vena Kava'];
+            segs.forEach((s, i) => {
+              ctx.fillStyle = '#1e293b'; ctx.font = '700 10px Inter, sans-serif'; ctx.textAlign = 'center';
+              ctx.fillText(s, padL + (i + 0.5) * (gw / segs.length), padT + gh + 16);
+            });
+
+            function plotCurve(fn, color) {
+              ctx.strokeStyle = color; ctx.lineWidth = 2.6; ctx.beginPath();
+              for (let i = 0; i <= 140; i++) {
+                const u = i / 140;
+                const y = padT + gh - fn(u) * gh;
+                if (i === 0) ctx.moveTo(padL + u * gw, y); else ctx.lineTo(padL + u * gw, y);
+              }
+              ctx.stroke();
+            }
+            plotCurve(u => Math.max(0.02, (u < 0.35 ? 0.84 - u * 0.55 : u < 0.55 ? 0.65 - (u - 0.35) * 2.25 : 0.20 * (1 - (u - 0.55) / 0.45)) + (u < 0.36 ? Math.sin(u * 55) * 0.08 * (1 - u / 0.36) : 0)), '#dc2626');
+            plotCurve(u => 0.06 + 0.88 * Math.exp(-Math.pow((u - 0.5) / 0.14, 2)), '#0284c7');
+            plotCurve(u => 0.80 - 0.72 * Math.exp(-Math.pow((u - 0.5) / 0.17, 2)) - u * 0.22, '#059669');
+
+            const cxLine = padL + (m3State.seg / 100) * gw;
+            ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+            ctx.beginPath(); ctx.moveTo(cxLine, padT); ctx.lineTo(cxLine, padT + gh); ctx.stroke(); ctx.setLineDash([]);
+          }
+        }
+      }
+
+      // --- MODUL 4 ---
+      else if (appState.mod === 'mod4') {
+        const freq = m4State.rate / 60;
+        const pulse = Math.sin(t * Math.PI * 2 * freq);
+        const tx = m4State.taxon;
+        if (is3D) {
+          const labels = [];
+          if (tx === 'fish') {
+            hudTitle.textContent = 'Jantung Ikan — Sirkuit Tunggal (2 Ruang)';
+            threeEngine.m4La.visible = false; threeEngine.m4Lv.visible = false; threeEngine.m4Septum.visible = false;
+            threeEngine.m4Ra.position.set(-0.75, 0.5, 0); threeEngine.m4Rv.position.set(0.55, -0.45, 0);
+            threeEngine.m4Ra.material.color.setHex(0x2563eb); threeEngine.m4Rv.material.color.setHex(0x2563eb);
+            threeEngine.m4Ra.scale.setScalar(1 + pulse * 0.08); threeEngine.m4Rv.scale.setScalar(1 - pulse * 0.08);
+            labels.push({ pos: threeEngine.m4Ra.position, text: 'Atrium Tunggal (Miskin O2)', ox: -85, oy: -38, color: '#60a5fa' });
+            labels.push({ pos: threeEngine.m4Rv.position, text: 'Ventrikel Tunggal → Insang', ox: 85, oy: 38, color: '#60a5fa' });
+          } else if (tx === 'amphibian') {
+            hudTitle.textContent = 'Jantung Amfibi — Sirkuit Ganda (3 Ruang)';
+            threeEngine.m4La.visible = true; threeEngine.m4Lv.visible = false; threeEngine.m4Septum.visible = false;
+            threeEngine.m4Ra.position.set(-0.85, 0.78, 0); threeEngine.m4La.position.set(0.85, 0.78, 0);
+            threeEngine.m4Rv.position.set(0, -0.55, 0); threeEngine.m4Rv.scale.set(1.35 + pulse * 0.08, 1.05 - pulse * 0.08, 1.05);
+            threeEngine.m4Rv.material.color.setHex(0x7c3aed);
+            labels.push({ pos: threeEngine.m4Ra.position, text: 'Atrium Kanan', ox: -85, oy: -35, color: '#60a5fa' });
+            labels.push({ pos: threeEngine.m4La.position, text: 'Atrium Kiri', ox: 85, oy: -35, color: '#f87171' });
+            labels.push({ pos: threeEngine.m4Rv.position, text: 'Ventrikel Tunggal (Campuran)', ox: 0, oy: 48, color: '#c084fc' });
+          } else {
+            hudTitle.textContent = tx === 'reptile' ? 'Jantung Reptil Non-Buaya (Sekat Parsial)' : tx === 'croc' ? 'Jantung Buaya & Aligator (4 Ruang Lengkap Pertama)' : 'Jantung Burung & Mamalia (4 Ruang Terpisah Total)';
+            threeEngine.m4La.visible = true; threeEngine.m4Lv.visible = true; threeEngine.m4Septum.visible = true;
+            threeEngine.m4Ra.position.set(-0.85, 0.82, 0); threeEngine.m4La.position.set(0.85, 0.82, 0);
+            threeEngine.m4Rv.position.set(-0.72, -0.58, 0); threeEngine.m4Lv.position.set(0.72, -0.58, 0);
+            threeEngine.m4Rv.scale.setScalar(1 - pulse * 0.08); threeEngine.m4Lv.scale.setScalar(1 - pulse * 0.08);
+            threeEngine.m4Rv.material.color.setHex(tx === 'reptile' ? 0x4f46e5 : 0x2563eb);
+            threeEngine.m4Lv.material.color.setHex(tx === 'reptile' ? 0xbe123c : 0xdc2626);
+            threeEngine.m4Septum.scale.set(1, tx === 'reptile' ? 0.62 : 1.0, 1);
+            threeEngine.m4Septum.position.set(0, tx === 'reptile' ? -0.82 : -0.55, 0);
+            labels.push({ pos: threeEngine.m4Ra.position, text: 'Atrium Kanan', ox: -85, oy: -34, color: '#60a5fa' });
+            labels.push({ pos: threeEngine.m4La.position, text: 'Atrium Kiri', ox: 85, oy: -34, color: '#f87171' });
+            labels.push({ pos: threeEngine.m4Rv.position, text: 'Ventrikel Kanan', ox: -85, oy: 42, color: '#60a5fa' });
+            labels.push({ pos: threeEngine.m4Lv.position, text: 'Ventrikel Kiri', ox: 85, oy: 42, color: '#f87171' });
+            labels.push({ pos: threeEngine.m4Septum.position, text: tx === 'reptile' ? 'Sekat Parsial' : 'Sekat Lengkap (4 Ruang)', ox: 0, oy: 60, color: '#fde047' });
+          }
+          threeEngine.m4Dots.forEach((d, idx) => {
+            const p = (t * freq * 0.7 + idx / threeEngine.m4Dots.length) % 1;
+            const rightSide = idx % 2 === 0;
+            if (tx === 'fish') { d.position.set(-0.75 + p * 1.4, 0.5 - p * 1.0, Math.sin(p * 6 + idx) * 0.25); d.material.color.setHex(0x60a5fa); }
+            else { d.position.set((rightSide ? -0.78 : 0.78) + Math.sin(idx) * 0.15, 0.85 - p * 1.5, Math.cos(idx) * 0.25); d.material.color.setHex(rightSide ? 0x60a5fa : 0xf87171); }
+          });
+          render3DLabels(labels, threeEngine.camera, overlay, svg, true);
+          threeEngine.renderer.render(threeEngine.scene, threeEngine.camera);
+        } else {
+          render3DLabels([], null, overlay, svg, false);
+          const { w, h, ctx } = fitCanvas(document.getElementById('canvas2D'));
+          ctx.clearRect(0, 0, w, h);
+          const cx = w * 0.5, cy = h * 0.53, beatScale = 1 + pulse * 0.04;
+
+          ctx.fillStyle = '#ffe4e6'; ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 2;
+          roundRectPath(ctx, cx - 118, cy - 158, 236, 40, 18); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#7f1d1d'; ctx.font = '700 11px Inter, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(tx === 'fish' ? 'Kapiler Insang (Oksigenasi)' : 'Kapiler Paru / Pulmokutaneus', cx, cy - 134);
+
+          ctx.fillStyle = '#e0e7ff'; ctx.strokeStyle = '#3730a3';
+          roundRectPath(ctx, cx - 126, cy + 118, 252, 40, 18); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#1e1b4b'; ctx.fillText('Kapiler Sistemik (Jaringan Tubuh)', cx, cy + 142);
+
+          if (tx === 'fish') {
+            drawShadedPipe(ctx, p => { p.moveTo(cx, cy - 54); p.lineTo(cx, cy - 118); }, 9, '#1e3a8a', '#2563eb', '#93c5fd');
+            drawShadedPipe(ctx, p => { p.moveTo(cx + 118, cy - 138); p.lineTo(cx + 172, cy - 138); p.lineTo(cx + 172, cy + 138); p.lineTo(cx + 126, cy + 138); }, 9, '#7f1d1d', '#dc2626', '#fca5a5');
+            drawShadedPipe(ctx, p => { p.moveTo(cx - 126, cy + 138); p.lineTo(cx - 172, cy + 138); p.lineTo(cx - 172, cy + 28); p.lineTo(cx - 56, cy + 28); }, 9, '#1e3a8a', '#2563eb', '#93c5fd');
+            ctx.save(); ctx.translate(cx, cy); ctx.scale(beatScale, beatScale);
+            ctx.fillStyle = '#bfdbfe'; ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 2.8;
+            roundRectPath(ctx, -56, -56, 112, 112, 24); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-56, 0); ctx.lineTo(56, 0); ctx.stroke();
+            ctx.fillStyle = '#1e3a8a'; ctx.font = '700 11.5px Inter, sans-serif'; ctx.fillText('Ventrikel', 0, -22); ctx.fillText('Atrium', 0, 26);
+            ctx.restore();
+          } else {
+            drawShadedPipe(ctx, p => { p.moveTo(cx - 36, cy + 48); p.lineTo(cx - 144, cy + 48); p.lineTo(cx - 144, cy - 138); p.lineTo(cx - 118, cy - 138); }, 8.5, '#1e3a8a', '#2563eb', '#93c5fd');
+            drawShadedPipe(ctx, p => { p.moveTo(cx + 118, cy - 138); p.lineTo(cx + 144, cy - 138); p.lineTo(cx + 144, cy - 28); p.lineTo(cx + 76, cy - 28); p.moveTo(cx + 36, cy + 48); p.lineTo(cx + 172, cy + 48); p.lineTo(cx + 172, cy + 138); p.lineTo(cx + 126, cy + 138); }, 8.5, '#7f1d1d', '#dc2626', '#fca5a5');
+            drawShadedPipe(ctx, p => { p.moveTo(cx - 126, cy + 138); p.lineTo(cx - 172, cy + 138); p.lineTo(cx - 172, cy - 28); p.lineTo(cx - 76, cy - 28); }, 8.5, '#1e3a8a', '#2563eb', '#93c5fd');
+
+            ctx.save(); ctx.translate(cx, cy); ctx.scale(beatScale, beatScale);
+            ctx.fillStyle = '#dbeafe'; roundRectPath(ctx, -76, -58, 76, 58, [24, 6, 4, 4]); ctx.fill();
+            ctx.fillStyle = '#fee2e2'; roundRectPath(ctx, 0, -58, 76, 58, [6, 24, 4, 4]); ctx.fill();
+            if (tx === 'amphibian') { ctx.fillStyle = '#ede9fe'; roundRectPath(ctx, -76, 0, 152, 60, [4, 4, 30, 30]); ctx.fill(); }
+            else {
+              ctx.fillStyle = tx === 'reptile' ? '#e0e7ff' : '#dbeafe'; roundRectPath(ctx, -76, 0, 76, 60, [4, 4, 6, 30]); ctx.fill();
+              ctx.fillStyle = tx === 'reptile' ? '#ffe4e6' : '#fee2e2'; roundRectPath(ctx, 0, 0, 76, 60, [4, 4, 30, 6]); ctx.fill();
+            }
+            ctx.strokeStyle = '#334155'; ctx.lineWidth = 2.8; roundRectPath(ctx, -76, -58, 152, 118, 24); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, -58); ctx.lineTo(0, 0); ctx.moveTo(-76, 0); ctx.lineTo(76, 0); ctx.stroke();
+            if (tx !== 'amphibian') { ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, tx === 'reptile' ? 22 : 0); ctx.lineTo(0, 60); ctx.stroke(); }
+            ctx.font = '700 11px Inter, sans-serif'; ctx.fillStyle = '#1e3a8a'; ctx.fillText('AK', -38, -24);
+            ctx.fillStyle = '#991b1b'; ctx.fillText('AKi', 38, -24);
+            if (tx === 'amphibian') { ctx.fillStyle = '#6d28d9'; ctx.fillText('Ventrikel Tunggal', 0, 34); }
+            else { ctx.fillStyle = '#1e3a8a'; ctx.fillText('VK', -38, 34); ctx.fillStyle = '#991b1b'; ctx.fillText('VKi', 38, 34); }
+            ctx.restore();
+          }
+        }
+      }
+
+      // --- MODUL 5 ---
+      else if (appState.mod === 'mod5') {
+        const freq = m5State.hr / 60;
+        const u = (t * freq) % 1;
+        let phaseLabel = '', soundPhase = 0, avOpen = true, slOpen = false, atrialContract = 0, ventContract = 0;
+
+        if (u < 0.14) { phaseLabel = '1. Sistol Atrium (Gelombang P — Nodus SA)'; avOpen = true; slOpen = false; atrialContract = Math.sin((u / 0.14) * Math.PI); soundPhase = 1; }
+        else if (u < 0.22) { phaseLabel = '2. Awal Sistol Ventrikel (Kompleks QRS — "LUB")'; avOpen = false; slOpen = false; ventContract = ((u - 0.14) / 0.08) * 0.5; soundPhase = 2; }
+        else if (u < 0.48) { phaseLabel = '3. Ejeksi Ventrikel (Aorta & A. Pulmonalis)'; avOpen = false; slOpen = true; ventContract = 0.5 + Math.sin(((u - 0.22) / 0.26) * Math.PI) * 0.5; soundPhase = 3; }
+        else if (u < 0.56) { phaseLabel = '4. Awal Diastol Ventrikel (Gelombang T — "DUP")'; avOpen = false; slOpen = false; ventContract = (1 - (u - 0.48) / 0.08) * 0.35; soundPhase = 4; }
+        else { phaseLabel = '5. Pengisian Pasif Ventrikel (Relaksasi Umum)'; avOpen = true; slOpen = false; soundPhase = 5; }
+
+        if (soundPhase !== m5State.lastSoundPhase) {
+          m5State.lastSoundPhase = soundPhase;
+          if (soundPhase === 2) playHeartSound('lub');
+          if (soundPhase === 4) playHeartSound(m5State.preset === 'murmur' ? 'murmur' : 'dup');
+        }
+        hudTitle.textContent = phaseLabel;
+
+        if (is3D) {
+          const aScale = 1 - atrialContract * 0.14, vScale = 1 - ventContract * 0.15;
+          threeEngine.m5Ra.scale.setScalar(aScale); threeEngine.m5La.scale.setScalar(aScale);
+          threeEngine.m5Rv.scale.setScalar(vScale); threeEngine.m5Lv.scale.setScalar(vScale);
+          threeEngine.tricuspid.rotation.z = avOpen ? 1.15 : 0; threeEngine.mitral.rotation.z = avOpen ? -1.15 : 0;
+          threeEngine.pulmValve.rotation.z = slOpen ? 1.15 : 0; threeEngine.aorticValve.rotation.z = slOpen ? -1.15 : 0;
+          threeEngine.saNode.scale.setScalar(u < 0.12 ? 1.65 : 1.0);
+          threeEngine.avNode.scale.setScalar(u >= 0.11 && u < 0.20 ? 1.65 : 1.0);
+          threeEngine.purkinjeL.scale.setScalar(u >= 0.18 && u < 0.34 ? 1.65 : 1.0);
+          threeEngine.purkinjeR.scale.setScalar(u >= 0.18 && u < 0.34 ? 1.65 : 1.0);
+
+          threeEngine.blueBlood.forEach((b, i) => {
+            const p = (u + i / threeEngine.blueBlood.length) % 1;
+            if (p < 0.45) { const k = p / 0.45; b.position.set(-0.85, 1.4 - k * 1.9, Math.sin(i) * 0.25); }
+            else { const k = (p - 0.45) / 0.55; b.position.set(-0.6 + k * 0.35, -0.5 + k * 2.1, 0.2); }
+          });
+          threeEngine.redBlood.forEach((r, i) => {
+            const p = (u + i / threeEngine.redBlood.length) % 1;
+            if (p < 0.45) { const k = p / 0.45; r.position.set(0.85, 0.85 - k * 1.5, Math.cos(i) * 0.25); }
+            else { const k = (p - 0.45) / 0.55; r.position.set(0.62 - k * 0.3, -0.65 + k * 2.4, 0.05); }
+          });
+
+          const heartLabels = [
+            { pos: new THREE.Vector3(-0.98, 1.85, -0.1), text: 'Vena Kava Superior', ox: -85, oy: -18, color: '#60a5fa' },
+            { pos: new THREE.Vector3(0.45, 1.92, -0.05), text: 'Aorta', ox: 75, oy: -20, color: '#f87171' },
+            { pos: new THREE.Vector3(-1.32, 1.05, 0.35), text: 'Nodus SA (Pacemaker)', ox: -95, oy: 0, color: '#fde047' },
+            { pos: new THREE.Vector3(-0.74, 0.06, 0.05), text: 'Katup Trikuspid', ox: -90, oy: 25, color: '#fef08a' },
+            { pos: new THREE.Vector3(0.74, 0.06, 0.05), text: 'Katup Mitral (Bikuspid)', ox: 95, oy: 25, color: '#fef08a' },
+            { pos: new THREE.Vector3(0.76, -0.45, 0.08), text: 'Chordae Tendineae', ox: 98, oy: 52, color: '#e2e8f0' },
+            { pos: new THREE.Vector3(-0.62, -0.85, 0.05), text: 'Ventrikel Kanan', ox: -85, oy: 52, color: '#60a5fa' }
+          ];
+          render3DLabels(heartLabels, threeEngine.camera, overlay, svg, m5State.showLabels);
+          threeEngine.renderer.render(threeEngine.scene, threeEngine.camera);
+        } else {
+          render3DLabels([], null, overlay, svg, false);
+          const { w, h, ctx } = fitCanvas(document.getElementById('canvas2D'));
+          ctx.clearRect(0, 0, w, h);
+          const cx = w * 0.5, cy = h * 0.55, aS = 1 - atrialContract * 0.1, vS = 1 - ventContract * 0.12;
+
+          drawShadedPipe(ctx, p => { p.moveTo(cx - 76, cy - 140); p.lineTo(cx - 76, cy - 75); }, 16, '#1e3a8a', '#2563eb', '#93c5fd');
+          drawShadedPipe(ctx, p => { p.moveTo(cx - 20, cy - 14); p.quadraticCurveTo(cx - 24, cy - 115, cx - 58, cy - 125); }, 14, '#1d4ed8', '#60a5fa', '#dbeafe');
+          drawShadedPipe(ctx, p => { p.moveTo(cx + 20, cy - 14); p.bezierCurveTo(cx + 15, cy - 135, cx + 62, cy - 140, cx + 68, cy - 85); }, 16, '#7f1d1d', '#dc2626', '#fca5a5');
+
+          ctx.fillStyle = '#dbeafe'; ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 3;
+          roundRectPath(ctx, cx - 112 * aS, cy - 86 * aS, 108 * aS, 78 * aS, [38, 10, 10, 10]); ctx.fill(); ctx.stroke();
+          roundRectPath(ctx, cx - 102 * vS, cy - 4, 98 * vS, 122 * vS, [10, 10, 12, 56]); ctx.fill(); ctx.stroke();
+
+          ctx.fillStyle = '#fee2e2'; ctx.strokeStyle = '#b91c1c'; ctx.lineWidth = 3;
+          roundRectPath(ctx, cx + 4, cy - 86 * aS, 108 * aS, 78 * aS, [10, 38, 10, 10]); ctx.fill(); ctx.stroke();
+          ctx.lineWidth = 7.5;
+          roundRectPath(ctx, cx + 4, cy - 4, 104 * vS, 124 * vS, [10, 10, 56, 12]); ctx.fill(); ctx.stroke();
+
+          const avAngle = avOpen ? 0.65 : 0.05;
+          ctx.strokeStyle = '#ca8a04'; ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.moveTo(cx - 96, cy - 4); ctx.lineTo(cx - 60, cy - 4 + Math.sin(avAngle) * 24);
+          ctx.moveTo(cx - 12, cy - 4); ctx.lineTo(cx - 48, cy - 4 + Math.sin(avAngle) * 24);
+          ctx.moveTo(cx + 12, cy - 4); ctx.lineTo(cx + 48, cy - 4 + Math.sin(avAngle) * 24);
+          ctx.moveTo(cx + 96, cy - 4); ctx.lineTo(cx + 60, cy - 4 + Math.sin(avAngle) * 24);
+          ctx.stroke();
+
+          if (m5State.showLabels) {
+            drawCallout(ctx, cx - 94, cy - 62, cx - 175, cy - 75, 'Nodus SA (Pacemaker)', 'Memicu impuls tiap detak', '#ca8a04');
+            drawCallout(ctx, cx - 60, cy + 4, cx - 175, cy - 10, 'Katup Trikuspid', 'Cegah arus balik ke atrium', '#1d4ed8');
+            drawCallout(ctx, cx + 62, cy - 54, cx + 175, cy - 58, 'Atrium Kiri', 'Dari 4 Vena Pulmonalis', '#dc2626');
+            drawCallout(ctx, cx + 104, cy + 52, cx + 175, cy + 58, 'Miokardium V. Kiri', 'Dinding tebal → Aorta', '#b91c1c');
+          }
+        }
+
+        // EKG Real-Time
+        const { w: ew, h: eh, ctx: ectx } = fitCanvas(document.getElementById('ecgCanvas'));
+        ectx.clearRect(0, 0, ew, eh);
+        ectx.strokeStyle = 'rgba(16, 185, 129, 0.16)'; ectx.lineWidth = 1;
+        for (let x = 0; x < ew; x += 20) { ectx.beginPath(); ectx.moveTo(x, 0); ectx.lineTo(x, eh); ectx.stroke(); }
+        for (let y = 0; y < eh; y += 20) { ectx.beginPath(); ectx.moveTo(0, y); ectx.lineTo(ew, y); ectx.stroke(); }
+
+        function ecgWave(phase) {
+          return 0.16 * Math.exp(-Math.pow((phase - 0.085) / 0.025, 2))
+               - 0.14 * Math.exp(-Math.pow((phase - 0.17) / 0.01, 2))
+               + 0.85 * Math.exp(-Math.pow((phase - 0.195) / 0.012, 2))
+               - 0.24 * Math.exp(-Math.pow((phase - 0.22) / 0.011, 2))
+               + 0.26 * Math.exp(-Math.pow((phase - 0.45) / 0.038, 2));
+        }
+
+        const baseLine = eh * 0.68, cyclesOnScreen = 2.5;
+        ectx.strokeStyle = '#10b981'; ectx.lineWidth = 2.2; ectx.beginPath();
+        for (let px = 0; px <= ew; px += 2) {
+          const ph = ((px / ew) * cyclesOnScreen) % 1;
+          const py = baseLine - ecgWave(ph) * (eh * 0.55);
+          if (px === 0) ectx.moveTo(px, py); else ectx.lineTo(px, py);
+        }
+        ectx.stroke();
+
+        const cursorX = (u / cyclesOnScreen) * ew;
+        ectx.fillStyle = '#facc15';
+        ectx.beginPath(); ectx.arc(cursorX, baseLine - ecgWave(u) * (eh * 0.55), 4.5, 0, Math.PI * 2); ectx.fill();
+        ectx.fillStyle = '#a7f3d0'; ectx.font = '600 10px Inter, sans-serif';
+        ectx.fillText('EKG Real-Time:  Gelombang P (Sistol Atrium)  |  Kompleks QRS (Sistol Ventrikel)  |  Gelombang T (Diastol Ventrikel)', 8, 13);
+      }
+
+      // --- MODUL 6 ---
+      else if (appState.mod === 'mod6') {
+        if (is3D) {
+          threeEngine.doubleGrp.visible = m6State.tab === 'double';
+          threeEngine.starGrp.visible = m6State.tab === 'starling';
+
+          if (m6State.tab === 'double') {
+            hudTitle.textContent = 'Sirkulasi Ganda & Vena Porta Hepatika 3D';
+            const p = m6State.path;
+            threeEngine.pArt.visible = p === 'all' || p === 'pulm';
+            threeEngine.pVein.visible = p === 'all' || p === 'pulm';
+            threeEngine.m6Aorta.visible = p === 'all' || p === 'syst';
+            threeEngine.venaCava.visible = p === 'all' || p === 'syst';
+            threeEngine.portalVein.visible = p === 'all' || p === 'portal';
+            threeEngine.hepaticVein.visible = p === 'all' || p === 'portal';
+
+            threeEngine.flowDots.forEach((d, i) => {
+              const u = (t * 0.48 + i / threeEngine.flowDots.length) % 1;
+              const grp = i % 3;
+              if (grp === 0) {
+                d.visible = p === 'all' || p === 'pulm';
+                if (u < 0.5) { d.position.lerpVectors(new THREE.Vector3(-0.35, 0.65, 0), new THREE.Vector3(-0.75, 1.85, 0), u * 2); d.material.color.setHex(0x60a5fa); }
+                else { d.position.lerpVectors(new THREE.Vector3(0.75, 1.85, 0), new THREE.Vector3(0.35, 0.65, 0), (u - 0.5) * 2); d.material.color.setHex(0xf87171); }
+              } else if (grp === 1) {
+                d.visible = p === 'all' || p === 'syst';
+                if (u < 0.5) { d.position.lerpVectors(new THREE.Vector3(0.45, 0.25, 0), new THREE.Vector3(1.65, -1.35, -0.1), u * 2); d.material.color.setHex(0xf87171); }
+                else { d.position.lerpVectors(new THREE.Vector3(1.25, -1.35, -0.1), new THREE.Vector3(-0.35, 0.15, 0), (u - 0.5) * 2); d.material.color.setHex(0x60a5fa); }
+              } else {
+                d.visible = p === 'all' || p === 'portal';
+                if (u < 0.5) { d.position.lerpVectors(new THREE.Vector3(-1.35, -1.6, 0.2), new THREE.Vector3(-1.35, -1.0, 0.2), u * 2); d.material.color.setHex(0xc084fc); }
+                else { d.position.lerpVectors(new THREE.Vector3(-1.35, -0.48, 0.2), new THREE.Vector3(-0.4, 0.2, 0), (u - 0.5) * 2); d.material.color.setHex(0x60a5fa); }
+              }
+            });
+
+            const labels = [
+              { pos: threeEngine.lungs.position, text: 'Kapiler Paru-Paru', ox: 0, oy: -35, color: '#fda4af' },
+              { pos: threeEngine.m6Heart.position, text: 'Jantung 4 Ruang', ox: 85, oy: -10, color: '#c084fc' },
+              { pos: threeEngine.liver.position, text: 'Sinusoid Hati', ox: -92, oy: -16, color: '#fbbf24' },
+              { pos: new THREE.Vector3(-1.35, -1.3, 0.2), text: 'Vena Porta Hepatika', ox: -98, oy: 12, color: '#a855f7' },
+              { pos: threeEngine.gut.position, text: 'Kapiler Usus (Nutrien)', ox: -92, oy: 34, color: '#fcd34d' },
+              { pos: threeEngine.bodyCap.position, text: 'Kapiler Sistemik', ox: 92, oy: 30, color: '#818cf8' }
+            ];
+            render3DLabels(labels, threeEngine.camera, overlay, svg, true);
+          } else {
+            hudTitle.textContent = 'Gaya Starling & Drainase Kapiler Limfatik Buntu 3D';
+            const isEdema = m6State.lcond === 'edema';
+            threeEngine.tissueCells.forEach(c => c.scale.setScalar(isEdema ? 1.38 : 1.0));
+            threeEngine.fluidDrops.forEach((d, i) => {
+              const u = (t * 0.65 + i / threeEngine.fluidDrops.length) % 1;
+              if (i < 6) { d.position.set(-1.8 + (i % 3) * 0.4, 0.35 - u * 0.85, 0.25); d.material.color.setHex(0x38bdf8); }
+              else if (i < 11) { d.position.set(1.2 + (i % 3) * 0.4, -0.5 + u * 0.85, 0.25); d.material.color.setHex(0x60a5fa); }
+              else if (isEdema) { d.position.set(-0.2 + Math.sin(t * 2 + i) * 1.1, -0.35 + Math.cos(t * 1.8 + i) * 0.35, 0.3); d.material.color.setHex(0xfacc15); }
+              else { d.position.set(-0.9 + u * 3.2, -1.05, 0); d.material.color.setHex(0x34d399); }
+            });
+            const starLabels = [
+              { pos: new THREE.Vector3(-1.85, 0.45, 0), text: `Ujung Arteri (+${(m6State.artP + 3) - 28} mm Hg Filtrasi)`, ox: -62, oy: -40, color: '#f87171' },
+              { pos: new THREE.Vector3(1.85, 0.45, 0), text: 'Ujung Vena (−10 mm Hg Absorpsi)', ox: 62, oy: -40, color: '#60a5fa' },
+              { pos: new THREE.Vector3(-1.1, -1.05, 0), text: isEdema ? 'Obstruksi Limfatik → Edema' : 'Ujung Buntu Kapiler Limfatik', ox: 0, oy: 45, color: '#34d399' }
+            ];
+            render3DLabels(starLabels, threeEngine.camera, overlay, svg, true);
+          }
+          threeEngine.renderer.render(threeEngine.scene, threeEngine.camera);
+        } else {
+          render3DLabels([], null, overlay, svg, false);
+          const { w, h, ctx } = fitCanvas(document.getElementById('canvas2D'));
+          ctx.clearRect(0, 0, w, h);
+
+          if (m6State.tab === 'double') {
+            hudTitle.textContent = 'Peta Sirkulasi Pulmonalis, Sistemik & Sistem Porta Hepatika 2D';
+            const cx = w * 0.52, cy = h * 0.42, p = m6State.path;
+            const aPulm = p === 'all' || p === 'pulm' ? 1 : 0.16;
+            const aSyst = p === 'all' || p === 'syst' ? 1 : 0.16;
+            const aPort = p === 'all' || p === 'portal' ? 1 : 0.16;
+
+            ctx.save(); ctx.globalAlpha = aPulm;
+            drawShadedPipe(ctx, path => { path.moveTo(cx - 26, cy - 28); path.lineTo(cx - 115, cy - 28); path.lineTo(cx - 115, cy - 135); path.lineTo(cx - 78, cy - 135); }, 8.5, '#1e3a8a', '#2563eb', '#93c5fd');
+            drawShadedPipe(ctx, path => { path.moveTo(cx + 78, cy - 135); path.lineTo(cx + 115, cy - 135); path.lineTo(cx + 115, cy - 28); path.lineTo(cx + 26, cy - 28); }, 8.5, '#7f1d1d', '#dc2626', '#fca5a5');
+            ctx.restore();
+
+            ctx.save(); ctx.globalAlpha = aSyst;
+            drawShadedPipe(ctx, path => { path.moveTo(cx + 24, cy + 30); path.lineTo(cx + 170, cy + 30); path.lineTo(cx + 170, cy + 152); path.lineTo(cx + 135, cy + 152); }, 8.5, '#7f1d1d', '#dc2626', '#fca5a5');
+            drawShadedPipe(ctx, path => { path.moveTo(cx - 38, cy + 152); path.lineTo(cx - 38, cy + 48); path.lineTo(cx - 24, cy + 48); }, 8.5, '#1e3a8a', '#2563eb', '#93c5fd');
+            ctx.restore();
+
+            ctx.save(); ctx.globalAlpha = aPort;
+            drawShadedPipe(ctx, path => { path.moveTo(cx + 170, cy + 106); path.lineTo(cx - 125, cy + 106); path.lineTo(cx - 125, cy + 138); }, 6.5, '#7f1d1d', '#dc2626', null);
+            drawShadedPipe(ctx, path => { path.moveTo(cx - 142, cy + 136); path.lineTo(cx - 142, cy + 78); }, 8.5, '#581c87', '#7c3aed', '#d8b4fe');
+            drawShadedPipe(ctx, path => { path.moveTo(cx - 142, cy + 40); path.lineTo(cx - 142, cy + 12); path.lineTo(cx - 26, cy + 12); }, 8.5, '#1e3a8a', '#2563eb', '#93c5fd');
+            ctx.restore();
+
+            function organNode(x, y, bw, bh, title, sub, fill, stroke) {
+              ctx.fillStyle = fill; ctx.strokeStyle = stroke; ctx.lineWidth = 2;
+              roundRectPath(ctx, x - bw / 2, y - bh / 2, bw, bh, 10); ctx.fill(); ctx.stroke();
+              ctx.fillStyle = '#0f172a'; ctx.font = '700 10.5px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(title, x, y - 2);
+              if (sub) { ctx.fillStyle = '#475569'; ctx.font = '500 9px Inter, sans-serif'; ctx.fillText(sub, x, y + 10); }
+            }
+            organNode(cx, cy - 135, 162, 38, 'Kapiler Paru-Paru', 'Alveoli (O2 masuk, CO2 keluar)', '#ffe4e6', '#e11d48');
+            organNode(cx, cy, 80, 80, 'Jantung', 'AK | AKi / VK | VKi', '#f3e8ff', '#7c3aed');
+            organNode(cx - 142, cy + 58, 126, 36, 'Sinusoid Hati', 'Detoksifikasi & Glikogen', '#fef3c7', '#d97706');
+            organNode(cx - 142, cy + 154, 126, 36, 'Kapiler Usus', 'Absorpsi Nutrien', '#ffedd5', '#ea580c');
+            organNode(cx + 50, cy + 152, 180, 38, 'Kapiler Sistemik', 'Jaringan Tubuh & Ginjal', '#e0e7ff', '#4338ca');
+          } else {
+            hudTitle.textContent = 'Keseimbangan Gaya Starling & Kapiler Limfatik Buntu 2D';
+            const cx = w * 0.52, cy = h * 0.34, isEdema = m6State.lcond === 'edema';
+            const netFilt = (m6State.artP + 3) - 28;
+            const cGrad = ctx.createLinearGradient(cx - 195, cy, cx + 195, cy);
+            cGrad.addColorStop(0, '#dc2626'); cGrad.addColorStop(0.5, '#7c3aed'); cGrad.addColorStop(1, '#2563eb');
+            drawShadedPipe(ctx, p => { p.moveTo(cx - 195, cy); p.lineTo(cx + 195, cy); }, 26, '#1e293b', cGrad, null);
+
+            const ly = h * 0.74;
+            ctx.fillStyle = isEdema ? 'rgba(250, 204, 21, 0.28)' : 'rgba(16, 185, 129, 0.1)';
+            roundRectPath(ctx, cx - 195, cy + 28, 390, ly - cy + 22, 16); ctx.fill();
+            drawShadedPipe(ctx, p => { p.moveTo(cx - 75, ly); p.lineTo(cx + 200, ly); }, 20, '#065f46', '#10b981', '#a7f3d0');
+            ctx.fillStyle = '#059669'; ctx.beginPath(); ctx.arc(cx - 75, ly, 10, 0, Math.PI * 2); ctx.fill();
+
+            drawCallout(ctx, cx - 110, cy + 20, cx - 165, cy - 62, `Ujung Arteri (+${netFilt} mm Hg)`, 'Filtrasi neto keluar kapiler', '#dc2626');
+            drawCallout(ctx, cx + 110, cy + 20, cx + 165, cy - 62, 'Ujung Vena (−10 mm Hg)', 'Absorpsi neto (~90% cairan)', '#2563eb');
+            drawCallout(ctx, cx - 35, ly, cx - 135, ly + 32, isEdema ? 'Obstruksi Limfatik → Edema!' : 'Kapiler Limfatik Buntu', isEdema ? 'Cairan & protein menumpuk' : 'Serap sisa ~10% via katup ayun', '#059669');
+          }
+        }
+      }
+    }
+
+    // ==================== INISIALISASI & SINKRONISASI UKURAN ====================
+    function syncAllDimensions() {
+      if (threeEngine) syncThreeSize(threeEngine);
+    }
+
+    window.addEventListener('resize', syncAllDimensions);
+
+    function mainLoop(nowMs) {
+      renderAll(nowMs * 0.001);
+      requestAnimationFrame(mainLoop);
+    }
+
+    window.onload = function() {
+      renderLeftSubMenu();
+      renderM1OrgButtons();
+      updateM4Metrics();
+      updateM5Metrics();
+      updateRightConcepts();
+      syncAllDimensions();
+      requestAnimationFrame(mainLoop);
+    };
+  })();
+  </script>
+</body>
+</html>
